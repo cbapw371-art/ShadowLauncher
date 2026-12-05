@@ -1,1 +1,59 @@
 
+name: Build Shadow Runtime
+
+# Dijalankan manual dari tab Actions. Hasilnya: shadow-runtime-17-aarch64.zip di Artifacts.
+on:
+  workflow_dispatch:
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ekstrak ShadowLauncher.zip
+        run: |
+          set -e
+          rm -rf _src && mkdir _src
+          unzip -q ShadowLauncher.zip -d _src
+          P=$(dirname "$(find _src -name settings.gradle.kts | head -n1)")
+          echo "PROJ=$P" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Paket build host
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf make clang zip unzip file patch \
+            libcups2-dev libfontconfig1-dev libasound2-dev
+
+      - name: Pasang NDK r27c
+        run: |
+          sudo env ANDROID_HOME="$ANDROID_HOME" JAVA_HOME="$JAVA_HOME" PATH="$JAVA_HOME/bin:$PATH" \
+            bash -c 'yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" > /dev/null || true'
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          echo "NDK=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Bangun runtime
+        working-directory: ${{ env.PROJ }}
+        env:
+          BOOT_JDK: ${{ env.JAVA_HOME }}
+        run: bash runtime/build-runtime.sh
+
+      - name: Ringkasan log kalau gagal
+        if: failure()
+        run: |
+          for f in $(find "${{ env.PROJ }}/_rt/jdk/build" -name config.log 2>/dev/null | head -n1) \
+                   $(find "${{ env.PROJ }}/_rt/jdk/build" -name build.log 2>/dev/null | head -n1); do
+            echo "===== $f (200 baris terakhir)"
+            tail -n 200 "$f"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shadow-runtime-17-aarch64
+          path: ${{ env.PROJ }}/shadow-runtime-17-aarch64.zip
