@@ -20,6 +20,26 @@ jobs:
           P=$(dirname "$(find _src -name settings.gradle.kts | head -n1)")
           echo "PROJ=$P" >> "$GITHUB_ENV"
 
+      # ---- Mesin Rust (rust-engine/) -> libshadow_engine.so untuk arm64 dan armv7 ----
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Pasang cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Tes mesin Rust (di runner)
+        working-directory: ${{ env.PROJ }}/rust-engine
+        run: cargo test
+
+      - name: Bangun mesin Rust untuk Android
+        working-directory: ${{ env.PROJ }}/rust-engine
+        run: |
+          set -e
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+          cargo ndk -t arm64-v8a -t armeabi-v7a --platform 26 -o ../app/src/main/jniLibs build --release
+          ls -lh ../app/src/main/jniLibs/*/
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
