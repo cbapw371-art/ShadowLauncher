@@ -1,0 +1,39 @@
+name: Build Shadow APK
+
+# Jalankan manual dari tab Actions. Hasil: ShadowLauncher-debug.apk di Artifacts.
+# Taruh ShadowLauncher.zip di root repo, file ini di .github/workflows/build-apk.yml
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ekstrak ShadowLauncher.zip
+        run: |
+          set -e
+          rm -rf _src && mkdir _src
+          unzip -q ShadowLauncher.zip -d _src
+          P=$(dirname "$(find _src -name settings.gradle.kts | head -n1)")
+          echo "PROJ=$P" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        working-directory: ${{ env.PROJ }}
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShadowLauncher-debug-apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk
