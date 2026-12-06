@@ -54,15 +54,19 @@ jobs:
           echo "NDK: $NDK"
           bash native/build-natives.sh
 
-      - name: Ikutkan runtime Java (shadow-runtime-17-aarch64.zip di root repo)
+      - name: Ikutkan runtime Java (shadow-runtime-<versi>-aarch64.zip di root repo)
         run: |
-          ZIP=$(find . -maxdepth 1 -name 'shadow-runtime-17-aarch64.zip' | head -n1)
-          if [ -n "$ZIP" ]; then
-            mkdir -p "${{ env.PROJ }}/app/src/main/assets"
+          mkdir -p "${{ env.PROJ }}/app/src/main/assets"
+          n=0
+          for ZIP in shadow-runtime-*-aarch64.zip; do
+            [ -f "$ZIP" ] || continue
             cp "$ZIP" "${{ env.PROJ }}/app/src/main/assets/"
+            n=$((n+1))
+          done
+          if [ "$n" -gt 0 ]; then
             ls -lh "${{ env.PROJ }}/app/src/main/assets/"
           else
-            echo "::warning::shadow-runtime-17-aarch64.zip tidak ada di root repo. APK jadi, tapi tombol Main belum bisa jalan."
+            echo "::warning::Tidak ada shadow-runtime-*-aarch64.zip di root repo. APK jadi, tapi tombol Main belum bisa jalan."
           fi
 
       - uses: actions/setup-java@v4
