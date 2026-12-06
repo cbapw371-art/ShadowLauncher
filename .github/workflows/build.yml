@@ -63,6 +63,10 @@ jobs:
       - name: Ringkasan log kalau gagal
         if: failure()
         run: |
+          # log kegagalan make (paling informatif): 40 baris terakhir tiap file
+          for d in $(find "${{ env.PROJ }}/_rt/jdk/build" -type d -name failure-logs 2>/dev/null | head -n1); do
+            for f in "$d"/*.log; do echo "===== $f"; tail -n 40 "$f"; done
+          done
           for f in $(find "${{ env.PROJ }}/_rt/jdk/build" -name config.log 2>/dev/null | head -n1) \
                    $(find "${{ env.PROJ }}/_rt/jdk/build" -name build.log 2>/dev/null | head -n1); do
             echo "===== $f (200 baris terakhir)"
