@@ -1,4 +1,3 @@
-
 name: Build Shadow Runtime
 
 # Dijalankan manual dari tab Actions. Hasilnya: shadow-runtime-17-aarch64.zip di Artifacts.
@@ -31,18 +30,31 @@ jobs:
           sudo apt-get install -y --no-install-recommends autoconf make clang zip unzip file patch \
             libcups2-dev libfontconfig1-dev libasound2-dev
 
-      - name: Pasang NDK r27c
+      - name: Pasang NDK r25c - FIX libpthread / librt
         run: |
           sudo env ANDROID_HOME="$ANDROID_HOME" JAVA_HOME="$JAVA_HOME" PATH="$JAVA_HOME/bin:$PATH" \
-            bash -c 'yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" > /dev/null || true'
-          test -d "$ANDROID_HOME/ndk/27.2.12479018"
-          echo "NDK=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+            bash -c 'yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;25.2.9519653" > /dev/null || true'
+          test -d "$ANDROID_HOME/ndk/25.2.9519653"
+          echo "NDK=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
 
       - name: Bangun runtime
         working-directory: ${{ env.PROJ }}
         env:
           BOOT_JDK: ${{ env.JAVA_HOME }}
-        run: bash runtime/build-runtime.sh
+          NDK: ${{ env.NDK }}
+          ANDROID_NDK_HOME: ${{ env.NDK }}
+        run: |
+          # FIX: Bikin stub libpthread & librt sebelum build
+          # Biar linker nggak error "unable to find library -lpthread / -lrt"
+          mkdir -p _rt/deps/lib
+          echo "INPUT(-lc)" > _rt/deps/lib/libpthread.so
+          echo "INPUT(-lc)" > _rt/deps/lib/librt.so
+          echo "INPUT(-lc)" > _rt/deps/lib/libpthread.a
+          echo "INPUT(-lc)" > _rt/deps/lib/librt.a
+          ls -lh _rt/deps/lib/
+          bash runtime/build-runtime.sh
 
       - name: Ringkasan log kalau gagal
         if: failure()
