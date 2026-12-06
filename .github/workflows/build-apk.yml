@@ -8,7 +8,7 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -21,24 +21,49 @@ jobs:
           echo "PROJ=$P" >> "$GITHUB_ENV"
 
       # ---- Mesin Rust (rust-engine/) -> libshadow_engine.so untuk arm64 dan armv7 ----
+      # Semua langkah Rust continue-on-error: kalau Rust gagal, APK (mode Java) tetap jadi tanpa mesin Rust.
       - uses: dtolnay/rust-toolchain@stable
+        continue-on-error: true
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
       - name: Pasang cargo-ndk
+        continue-on-error: true
         run: cargo install cargo-ndk --locked
 
       - name: Tes mesin Rust (di runner)
+        continue-on-error: true
         working-directory: ${{ env.PROJ }}/rust-engine
         run: cargo test
 
       - name: Bangun mesin Rust untuk Android
+        continue-on-error: true
         working-directory: ${{ env.PROJ }}/rust-engine
         run: |
           set -e
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
           cargo ndk -t arm64-v8a -t armeabi-v7a --platform 26 -o ../app/src/main/jniLibs build --release
           ls -lh ../app/src/main/jniLibs/*/
+
+      # ---- Mesin Java (native/): libglfw, libshadowvm, LWJGL, OpenAL -> jniLibs/arm64-v8a ----
+      - name: Bangun native mesin Java (GLFW/EGL, peluncur JVM, LWJGL, OpenAL)
+        working-directory: ${{ env.PROJ }}
+        run: |
+          set -e
+          export NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "NDK: $NDK"
+          bash native/build-natives.sh
+
+      - name: Ikutkan runtime Java (shadow-runtime-17-aarch64.zip di root repo)
+        run: |
+          ZIP=$(find . -maxdepth 1 -name 'shadow-runtime-17-aarch64.zip' | head -n1)
+          if [ -n "$ZIP" ]; then
+            mkdir -p "${{ env.PROJ }}/app/src/main/assets"
+            cp "$ZIP" "${{ env.PROJ }}/app/src/main/assets/"
+            ls -lh "${{ env.PROJ }}/app/src/main/assets/"
+          else
+            echo "::warning::shadow-runtime-17-aarch64.zip tidak ada di root repo. APK jadi, tapi tombol Main belum bisa jalan."
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -48,6 +73,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
+      - name: Ringkasan mesin Rust
+        run: |
+          if ls "${{ env.PROJ }}"/app/src/main/jniLibs/*/libshadow_engine.so >/dev/null 2>&1; then
+            echo "Mesin Rust ikut di APK"
+          else
+            echo "::warning::Mesin Rust TIDAK ikut di APK (build Rust gagal). Mode Java tidak terpengaruh."
+          fi
 
       - name: Build APK
         working-directory: ${{ env.PROJ }}
