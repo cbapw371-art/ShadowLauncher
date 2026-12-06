@@ -28,7 +28,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends autoconf make clang zip unzip file patch \
-            libcups2-dev libfontconfig1-dev libasound2-dev
+            libcups2-dev libfontconfig1-dev libasound2-dev \
+            libx11-dev libxext-dev libxrender-dev libxtst-dev libxt-dev libxrandr-dev
 
       - name: Pasang NDK r25c - FIX libpthread / librt
         run: |
@@ -46,13 +47,16 @@ jobs:
           NDK: ${{ env.NDK }}
           ANDROID_NDK_HOME: ${{ env.NDK }}
         run: |
-          # FIX: Bikin stub libpthread & librt sebelum build
-          # Biar linker nggak error "unable to find library -lpthread / -lrt"
+          # FIX: Bikin stub libpthread & librt yang BENERAN .so, bukan teks INPUT(-lc)
+          # Soalnya LLD nggak ngerti file teks, dia maunya file .so asli
           mkdir -p _rt/deps/lib
-          echo "INPUT(-lc)" > _rt/deps/lib/libpthread.so
-          echo "INPUT(-lc)" > _rt/deps/lib/librt.so
-          echo "INPUT(-lc)" > _rt/deps/lib/libpthread.a
-          echo "INPUT(-lc)" > _rt/deps/lib/librt.a
+          echo "void __stub_empty() {}" > /tmp/empty.c
+          CLANG="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CLANG" -shared -o _rt/deps/lib/libpthread.so /tmp/empty.c
+          cp _rt/deps/lib/libpthread.so _rt/deps/lib/librt.so
+          "$CLANG" -c -o /tmp/empty.o /tmp/empty.c
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" rcs _rt/deps/lib/libpthread.a /tmp/empty.o
+          cp _rt/deps/lib/libpthread.a _rt/deps/lib/librt.a
           ls -lh _rt/deps/lib/
           bash runtime/build-runtime.sh
 
