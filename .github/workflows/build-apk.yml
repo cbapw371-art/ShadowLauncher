@@ -69,6 +69,27 @@ jobs:
             echo "::warning::Tidak ada shadow-runtime-*-aarch64.zip di root repo. APK jadi, tapi tombol Main belum bisa jalan."
           fi
 
+      # Runtime lama (dibangun sebelum perbaikan soname): beri DT_SONAME pada pustaka pendukung supaya
+      # linker Android bisa menemukan libandroid-shmem dkk. saat libjvm dimuat. Tidak perlu bangun ulang runtime.
+      - name: Perbaiki soname pustaka pendukung di runtime
+        run: |
+          sudo apt-get install -y --no-install-recommends patchelf > /dev/null
+          for ZIP in "${{ env.PROJ }}"/app/src/main/assets/shadow-runtime-*-aarch64.zip; do
+            [ -f "$ZIP" ] || continue
+            T=$(mktemp -d)
+            unzip -q "$ZIP" -d "$T"
+            for L in "$T"/*/lib/libandroid-shmem.so "$T"/*/lib/libandroid-spawn.so "$T"/*/lib/libiconv.so*; do
+              [ -f "$L" ] || continue
+              if [ -z "$(patchelf --print-soname "$L" 2>/dev/null)" ]; then
+                patchelf --set-soname "$(basename "$L")" "$L"
+                echo "soname diset: $(basename "$ZIP") -> $(basename "$L")"
+              fi
+            done
+            rm -f "$ZIP"
+            (cd "$T" && zip -qr -9 "$ZIP" .)
+            rm -rf "$T"
+          done
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
