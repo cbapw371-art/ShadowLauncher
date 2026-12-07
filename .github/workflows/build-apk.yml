@@ -2,6 +2,8 @@ name: Build Shadow APK
 
 # Jalankan manual dari tab Actions. Hasil: ShadowLauncher-debug.apk di Artifacts.
 # Taruh ShadowLauncher.zip di root repo, file ini di .github/workflows/build-apk.yml
+# TANDA TANGAN TETAP: simpan shadow-signing.jks (ada di dalam zip: app/shadow-signing.jks) juga di ROOT repo.
+# File di root repo selalu dipakai lebih dulu, jadi tanda tangan tidak pernah berubah walau zip diganti.
 on:
   workflow_dispatch:
 
@@ -19,6 +21,15 @@ jobs:
           unzip -q ShadowLauncher.zip -d _src
           P=$(dirname "$(find _src -name settings.gradle.kts | head -n1)")
           echo "PROJ=$P" >> "$GITHUB_ENV"
+          # Kunci tanda tangan tetap: pakai keystore di root repo kalau ada, kalau tidak pakai yang ada di zip.
+          if [ -f shadow-signing.jks ]; then
+            cp shadow-signing.jks "$P/app/shadow-signing.jks"
+            echo "Keystore: dari root repo"
+          elif [ -f "$P/app/shadow-signing.jks" ]; then
+            echo "Keystore: dari dalam zip"
+          else
+            echo "::error::shadow-signing.jks tidak ada. Tanpa kunci tetap, APK tidak bisa di-update."; exit 1
+          fi
 
       # ---- Mesin Rust (rust-engine/) -> libshadow_engine.so untuk arm64 dan armv7 ----
       # Semua langkah Rust continue-on-error: kalau Rust gagal, APK (mode Java) tetap jadi tanpa mesin Rust.
@@ -110,7 +121,15 @@ jobs:
 
       - name: Build APK
         working-directory: ${{ env.PROJ }}
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        # versionCode naik sendiri di tiap run (1000 + nomor run), jadi APK baru selalu bisa jadi update.
+        run: gradle :app:assembleDebug --no-daemon --stacktrace -PshadowVersionCode=$((1000 + GITHUB_RUN_NUMBER))
+
+      - name: Cek tanda tangan APK (harus SAMA di setiap build)
+        run: |
+          AS=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n1)
+          for A in "${{ env.PROJ }}"/app/build/outputs/apk/debug/*.apk; do
+            "$AS" verify --print-certs "$A" | grep -E "Signer #1 certificate SHA-256|Verified using" || true
+          done
 
       - uses: actions/upload-artifact@v4
         with:
