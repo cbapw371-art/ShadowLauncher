@@ -1,0 +1,87 @@
+name: Build Horizon (Minecraft Rust 26.3)
+
+# Taruh di .github/workflows/build-horizon.yml lalu jalankan dari tab Actions. Tidak perlu file lain di repo.
+# Membangun mesin Rust asli Horizon-Android (OpenGL ES + Vulkan) jadi APK terpisah. Aset Minecraft diunduh
+# langsung dari Mojang saat pertama dibuka di HP (butuh Wi-Fi). Ada 2 APK: arm64-v8a dan armeabi-v7a (32-bit).
+# Pasang yang cocok dengan HP-mu; kalau arm64 gagal terpasang, coba armv7.
+on:
+  workflow_dispatch:
+
+jobs:
+  horizon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_TARGET_DIR: ${{ github.workspace }}/h/.local/ci-target
+      HORIZON_TELEMETRY_URL: 'off'
+    steps:
+      - name: Ambil Horizon-Android (commit yang sudah terbukti lolos kompilasi Android)
+        run: |
+          git clone https://github.com/GoyDevv/Horizon-Android h
+          cd h && git checkout 5ad955a955f3c8ab63da3b7e0cbd26924f38e964
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Pasang Android SDK/NDK dan target Rust
+        working-directory: h
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [[ -x "$sdkmanager" ]] || sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' >/dev/null
+          rustup show
+          case "$ABI" in
+            arm64-v8a) target=aarch64-linux-android ;;
+            armeabi-v7a) target=armv7-linux-androideabi ;;
+          esac
+          rustup target add "$target"
+
+      - name: arm64 untuk Android 8.1 (API 27, Oppo A3s)
+        if: ${{ matrix.abi == 'arm64-v8a' }}
+        working-directory: h
+        run: |
+          sed -i "s/min_sdk = 27 if legacy else 28/min_sdk = 27/" tools/android_build.py
+          grep -n "min_sdk = " tools/android_build.py
+
+      - name: Siapkan tabel mesin dari unduhan resmi Mojang
+        working-directory: h
+        run: python3 tools/android_prepare.py --java-home "$JAVA_HOME" 2>&1 | tee ../prepare-${{ matrix.abi }}.log
+
+      - name: Bangun APK
+        working-directory: h
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          python3 tools/android_build.py --abi "$ABI" --public --profile release \
+            --sdk "$ANDROID_HOME" --java-home "${JAVA_HOME_17_X64:-$JAVA_HOME}" --gradle "$(command -v gradle)" \
+            --ndk-version 28.2.13676358 --build-tools-version 35.0.0 2>&1 | tee ../build-${{ matrix.abi }}.log
+          ls -lh .local/android/apk/"$ABI"/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Horizon-${{ matrix.abi }}-apk
+          path: h/.local/android/apk/${{ matrix.abi }}/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: horizon-logs-${{ matrix.abi }}
+          path: |
+            prepare-${{ matrix.abi }}.log
+            build-${{ matrix.abi }}.log
+          if-no-files-found: ignore
