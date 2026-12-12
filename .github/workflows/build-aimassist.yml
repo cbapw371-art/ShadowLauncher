@@ -1,0 +1,366 @@
+name: Build AimAssist (Horizon-Android + mod)
+
+# Taruh sebagai .github/workflows/build-aimassist.yml
+# Perbaikan dari run sebelumnya (gagal di aapt2 link: <manifest> tidak punya 'package'):
+#   1. Manifest ditambal DAN di-commit (native_build.sh memakai `git archive HEAD`).
+#   2. Cache compile (native-cache) disimpan walau build gagal, jadi ulang build tidak 19 menit lagi.
+#   3. Hasil (out/) diunggah sebagai artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      NATIVE_CACHE: ${{ github.workspace }}/../native-cache
+    steps:
+      - name: Checkout repo mod
+        uses: actions/checkout@v4
+        with:
+          path: tools-repo
+
+      - name: Ambil Horizon-Android
+        run: |
+          set -e
+          git clone https://github.com/GoyDevv/Horizon-Android source
+          cd source && git checkout 5ad955a955f3c8ab63da3b7e0cbd26924f38e964
+          # Commit horizon-mixins bawaan script (1e758be) sudah hilang dari GitHub.
+          # Pakai 0d6b103, commit yang dipakai mod bawaan Horizon.
+          sed -i 's/^MIXINS_REV=.*/MIXINS_REV=0d6b103c70633d8fd9443d8d0acd3aadaacedb06/' packaging/android/native_build.sh
+          grep '^MIXINS_REV=0d6b103' packaging/android/native_build.sh
+
+          # FIX build APK: AndroidManifest.xml di commit ini tidak punya atribut package, jadi
+          # `aapt2 link` gagal ("<manifest> must have a 'package' attribute"). build_apk.py sebenarnya
+          # sudah mengganti @APPLICATION_ID@, tapi template-nya tidak memakainya. Pasang kembali.
+          M=packaging/android/AndroidManifest.xml
+          if ! grep -q '<manifest[^>]*package=' "$M"; then
+            sed -i '0,/<manifest /s//<manifest package="@APPLICATION_ID@" /' "$M"
+          fi
+          sed -i 's/\${applicationId}/@APPLICATION_ID@/g' "$M"
+          grep -q 'package="@APPLICATION_ID@"' "$M"
+          # native_build.sh memakai `git archive HEAD`, jadi perubahan HARUS di-commit.
+          git -c user.name=ci -c user.email=ci@example.invalid commit -qam "ci: manifest package + mixins rev"
+          git log -1 --oneline
+          head -3 "$M"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK/NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Kosongkan ruang disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/julia* /usr/local/share/powershell /usr/local/share/chromium \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af > /dev/null || true
+          for n in "$ANDROID_HOME"/ndk/*; do
+            [ "${n##*/}" = "28.2.13676358" ] || sudo rm -rf "$n"
+          done
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_LATEST_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          df -h /
+
+      - name: Rust untuk Android dan cargo-ndk
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-linux-android
+          rustup default stable
+          # source/rust-toolchain.toml memakai Rust versi sendiri (1.95.0), target Android harus dipasang di situ juga.
+          v=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' source/rust-toolchain.toml)
+          rustup toolchain install "$v" --profile minimal --component clippy,rustfmt --target aarch64-linux-android
+          rustup target list --installed --toolchain "$v" | grep -x aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Tambah swap (opsional, boleh gagal)
+        run: |
+          set +e
+          sudo swapoff -a
+          for where in /mnt "$RUNNER_TEMP"; do
+            if sudo dd if=/dev/zero of="$where/release.swap" bs=1M count=4096 status=none \
+               && sudo chmod 600 "$where/release.swap" \
+               && sudo mkswap "$where/release.swap" > /dev/null \
+               && sudo swapon "$where/release.swap"; then
+              echo "swap aktif di $where"; break
+            fi
+            sudo rm -f "$where/release.swap"
+          done
+          echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
+          exit 0
+
+      - name: Pulihkan cache compile
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.NATIVE_CACHE }}
+          key: native-cache-${{ runner.os }}-5ad955a9-${{ github.run_id }}
+          restore-keys: |
+            native-cache-${{ runner.os }}-5ad955a9-
+
+      - name: Siapkan folder mod AimAssist
+        run: |
+          d=tools-repo/native-mods/aimassist
+          if [ -f "$d/mixins/aimassist/horizon-mixin.toml" ]; then echo "Pakai mod dari repo"; exit 0; fi
+          mkdir -p "$d/mixins/aimassist"
+          cat > "$d/horizon-native.json" <<'EOF_MOD'
+          {
+            "game": "26.3",
+            "id": "aimassist",
+            "mixins": "0d6b103c70633d8fd9443d8d0acd3aadaacedb06",
+            "schema": 1,
+            "version": "0.1.0"
+          }
+          EOF_MOD
+          cat > "$d/mixins/aimassist/aim.rs" <<'EOF_MOD'
+          // AimAssist + BowAimbot (port dari Wurst 7.58), disuntikkan sebagai `crate::game::aimassist`.
+          // Pengaturan dibaca lewat native_setting(ID, kunci); kalau kosong dipakai nilai bawaan.
+          use super::Game;
+
+          pub const ID: &str = "aimassist";
+
+          fn wrap(a: f32) -> f32 {
+              let mut a = a % 360.0;
+              if a > 180.0 { a -= 360.0; }
+              if a < -180.0 { a += 360.0; }
+              a
+          }
+
+          fn angles(from: [f64; 3], to: [f64; 3]) -> (f32, f32) {
+              let (dx, dy, dz) = (to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+              let yaw = dz.atan2(dx).to_degrees() as f32 - 90.0;
+              let pitch = -(dy.atan2((dx * dx + dz * dz).sqrt())).to_degrees() as f32;
+              (wrap(yaw), pitch)
+          }
+
+          fn step_to(cur: f32, want: f32, step: f32) -> f32 {
+              cur + wrap(want - cur).clamp(-step, step)
+          }
+
+          const GRAV: f64 = 0.05;
+          const DRAG: f64 = 0.99;
+
+          fn height_at(v: f64, elev_deg: f64, d: f64) -> Option<(f64, f64)> {
+              let e = elev_deg.to_radians();
+              let (mut hx, mut hy) = (0.0f64, 0.0f64);
+              let (mut vx, mut vy) = (v * e.cos(), v * e.sin());
+              for t in 1..=400 {
+                  let (nx, ny) = (hx + vx, hy + vy);
+                  if nx >= d {
+                      let f = (d - hx) / (nx - hx).max(1e-9);
+                      return Some((hy + (ny - hy) * f, t as f64 - 1.0 + f));
+                  }
+                  hx = nx; hy = ny; vx *= DRAG; vy = vy * DRAG - GRAV;
+              }
+              None
+          }
+
+          /// Sudut elevasi (derajat) dan waktu terbang (tick) agar panah mengenai (jarak mendatar d, selisih tinggi dy).
+          fn solve_elevation(v: f64, d: f64, dy: f64) -> Option<(f64, f64)> {
+              let disc = v.powi(4) - GRAV * (GRAV * d * d + 2.0 * dy * v * v);
+              if disc < 0.0 { return None; }
+              let mut elev = ((v * v - disc.sqrt()) / (GRAV * d)).atan().to_degrees();
+              let mut t = 0.0;
+              for _ in 0..6 {
+                  let (y, tt) = height_at(v, elev, d)?;
+                  t = tt;
+                  elev -= ((y - dy) / d).atan().to_degrees();
+              }
+              Some((elev, t))
+          }
+
+          impl Game<'_> {
+              fn aim_num(&self, key: &str, default: f64) -> f64 {
+                  self.native_setting(ID, key)
+                      .and_then(|s| s.trim().parse::<f64>().ok())
+                      .unwrap_or(default)
+              }
+
+              fn aim_flag(&self, key: &str, default: bool) -> bool {
+                  match self.native_setting(ID, key).as_deref() {
+                      Some("true") | Some("on") => true,
+                      Some("false") | Some("off") => false,
+                      _ => default,
+                  }
+              }
+
+              /// Kandidat terbaik: (posisi bidik, kecepatan, tinggi) dari `self.mobs`.
+              fn aim_pick(&self, eye: [f64; 3], range: f64, fov: f32) -> Option<([f64; 3], [f64; 3])> {
+                  let (cy, cp) = (self.yaw, self.pitch);
+                  let (mobs_on, animals_on, players_on) = (self.aim_flag("mobs", true), self.aim_flag("animals", false), self.aim_flag("players", true));
+                  let check_los = self.aim_flag("checklos", true);
+                  let at = match self.native_setting(ID, "aimat").as_deref() {
+                      Some("head") => 0.9, Some("feet") => 0.05, _ => 0.5,
+                  };
+                  let mut best: Option<(f32, [f64; 3], [f64; 3])> = None;
+                  for m in &self.mobs {
+                      if m.removed || m.health <= 0.0 || m.invisible { continue; }
+                      let ok = if &*m.kind.id == "minecraft:player" {
+                          players_on
+                      } else {
+                          match m.kind.category.as_str() {
+                              "monster" => mobs_on,
+                              "creature" => animals_on,
+                              _ => false,
+                          }
+                      };
+                      if !ok { continue; }
+                      let p = [m.position.x, m.position.y + m.kind.height * at, m.position.z];
+                      let d = ((p[0] - eye[0]).powi(2) + (p[1] - eye[1]).powi(2) + (p[2] - eye[2]).powi(2)).sqrt();
+                      if d > range || d < 0.01 { continue; }
+                      let (ty, tp) = angles(eye, p);
+                      let ang = (wrap(ty - cy).powi(2) + (tp - cp).powi(2)).sqrt();
+                      if ang > fov / 2.0 { continue; }
+                      if check_los && !self.aim_visible(eye, p, d) { continue; }
+                      if best.as_ref().map_or(true, |b| ang < b.0) {
+                          best = Some((ang, p, [m.velocity.x, m.velocity.y, m.velocity.z]));
+                      }
+                  }
+                  best.map(|(_, p, v)| (p, v))
+              }
+
+              /// Garis pandang: tidak ada blok di antara mata dan titik bidik.
+              fn aim_visible(&self, eye: [f64; 3], to: [f64; 3], dist: f64) -> bool {
+                  let dir = [(to[0] - eye[0]) / dist, (to[1] - eye[1]) / dist, (to[2] - eye[2]) / dist];
+                  self.clip_ray(eye, dir, dist).is_none()
+              }
+
+              fn aim_apply(&mut self, yaw: f32, pitch: f32) {
+                  let pitch = pitch.clamp(-90.0, 90.0);
+                  self.yaw = yaw;
+                  self.pitch = pitch;
+                  if let Some(p) = self.player.as_mut() {
+                      p.yaw = yaw;
+                      p.head_yaw = yaw;
+                  }
+              }
+
+              /// Dipanggil tiap tick klien (lihat tick.rs).
+              pub(super) fn aimassist_tick(&mut self) {
+                  if self.player.is_none() || !self.native_on(ID) { return; }
+                  let eye = match self.eye_position() { Some(e) => e, None => return };
+
+                  // BowAimbot: busur sedang ditarik (durasi pakai panjang, bukan crossbow).
+                  if let Some((_, used)) = self.using {
+                      if self.use_duration >= 1000 && self.aim_flag("bowaimbot", true) {
+                          let range = self.aim_num("bow_range", 64.0);
+                          let fov = self.aim_num("bow_fov", 360.0) as f32;
+                          let speed = self.aim_num("bow_speed", 180.0) as f32;
+                          let lead = self.aim_flag("lead", true);
+                          let Some((mut p, vel)) = self.aim_pick(eye, range, fov) else { return };
+                          let pw = used as f64 / 20.0;
+                          let power = ((pw * pw + pw * 2.0) / 3.0).min(1.0);
+                          if power < 0.1 { return; }
+                          let v = power * 3.0;
+                          let base = p;
+                          for _ in 0..3 {
+                              let d = ((p[0] - eye[0]).powi(2) + (p[2] - eye[2]).powi(2)).sqrt().max(0.5);
+                              let Some((_, t)) = solve_elevation(v, d, p[1] - eye[1]) else { return };
+                              if !lead { break; }
+                              p = [base[0] + vel[0] * t, base[1], base[2] + vel[2] * t];
+                          }
+                          let d = ((p[0] - eye[0]).powi(2) + (p[2] - eye[2]).powi(2)).sqrt().max(0.5);
+                          let Some((elev, _)) = solve_elevation(v, d, p[1] - eye[1]) else { return };
+                          let (ty, _) = angles(eye, p);
+                          let (ny, np) = (step_to(self.yaw, ty, speed), step_to(self.pitch, -elev as f32, speed));
+                          self.aim_apply(ny, np);
+                          return;
+                      }
+                  }
+
+                  // AimAssist: geser bidikan ke mob terdekat dari tengah layar.
+                  if self.aim_flag("aimassist", true) {
+                      let range = self.aim_num("range", 4.5);
+                      let fov = self.aim_num("fov", 120.0) as f32;
+                      let speed = self.aim_num("speed", 10.0) as f32;
+                      if let Some((p, _)) = self.aim_pick(eye, range, fov) {
+                          let (ty, tp) = angles(eye, p);
+                          let (ny, np) = (step_to(self.yaw, ty, speed), step_to(self.pitch, tp, speed));
+                          self.aim_apply(ny, np);
+                      }
+                  }
+              }
+          }
+          EOF_MOD
+          cat > "$d/mixins/aimassist/horizon-mixin.toml" <<'EOF_MOD'
+          [mod]
+          id = "aimassist"
+          version = "0.1.0"
+          priority = 200
+
+          # Tanpa pin: build mod Horizon mengisi commit yang dipakai.
+
+          [[module]]
+          id = "aim"
+          file = "crates/horizon-client/src/game.rs"
+          name = "aimassist"
+          source = "aim.rs"
+
+          # Hook point: baris mod di Options > Mods.
+          [[injection]]
+          id = "list"
+          kind = "HEAD"
+          target = "horizon_client::game::native_hooks::Game<'_>::native_mods"
+          helper = "list.rs"
+          bindings = [
+            { name = "mods", ty = "&mut Vec<crate::game::native_hooks::NativeMod>", value = "&mut *mods" },
+          ]
+
+          # Hook point: awal tiap tick klien (NeoForge ClientTickEvent.Pre).
+          [[injection]]
+          id = "tick"
+          kind = "HEAD"
+          target = "horizon_client::game::native_hooks::Game<'_>::native_client_tick_pre"
+          helper = "tick.rs"
+          bindings = [
+            { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+          ]
+          EOF_MOD
+          cat > "$d/mixins/aimassist/list.rs" <<'EOF_MOD'
+          // native_hooks::Game::native_mods (hook point): baris AimAssist di Options > Mods.
+          fn aimassist_listed(mods: &mut Vec<crate::game::native_hooks::NativeMod>) {
+              mods.push(crate::game::native_hooks::NativeMod {
+                  id: crate::game::aimassist::ID.into(),
+                  title: "AimAssist + BowAimbot 0.1.0".into(),
+                  description: "Bantuan bidik ke mob terdekat dan bidikan busur dengan perhitungan gravitasi.".into(),
+                  keys: Vec::new(),
+              });
+          }
+          EOF_MOD
+          cat > "$d/mixins/aimassist/tick.rs" <<'EOF_MOD'
+          // native_client_tick_pre HEAD: satu langkah AimAssist / BowAimbot per tick klien.
+          fn aimassist_step(game: &mut crate::game::Game<'_>) {
+              game.aimassist_tick();
+          }
+          EOF_MOD
+
+      - name: Bangun (mesin + mod AimAssist)
+        run: |
+          bash source/packaging/android/native_build.sh source out \
+            tools-repo/native-mods/aimassist/mixins/aimassist
+          ls -lh out
+
+      # Simpan cache walau langkah bangun gagal (actions/cache biasa hanya menyimpan kalau sukses).
+      - name: Simpan cache compile
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.NATIVE_CACHE }}
+          key: native-cache-${{ runner.os }}-5ad955a9-${{ github.run_id }}
+
+      - name: Unggah hasil
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-aimassist
+          path: out/
+          if-no-files-found: error
