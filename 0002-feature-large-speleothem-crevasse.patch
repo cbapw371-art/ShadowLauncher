@@ -1,0 +1,45 @@
+diff --git a/crates/horizon-world/src/worldgen/dripstone.rs b/crates/horizon-world/src/worldgen/dripstone.rs
+index 7a11af7f5..001a45c55 100644
+--- a/crates/horizon-world/src/worldgen/dripstone.rs
++++ b/crates/horizon-world/src/worldgen/dripstone.rs
+@@ -566,12 +566,21 @@ impl LargeDripstoneFeature {
+         remaining: &mut usize,
+     ) -> Result<Self, DecodeError> {
+         let object: Object = serde_json::from_str(json)?;
+-        if kind(&object)? != "minecraft:large_dripstone" {
+-            return Err(DecodeError::Field("large dripstone type"));
+-        }
++        let is_speleothem = match kind(&object)?.as_str() {
++            "minecraft:large_dripstone" => false,
++            "minecraft:large_speleothem" => true,
++            _ => return Err(DecodeError::Field("large dripstone type")),
++        };
+         let registry = bindings.registry();
++        // 26.4 `large_speleothem` names its base block ({"Name": ...}); `large_dripstone` was always dripstone.
++        let base_name = if is_speleothem {
++            let base: Object = serde_json::from_str(required(&object, "base_block")?.get())?;
++            serde_json::from_str::<String>(required(&base, "Name")?.get())?
++        } else {
++            "minecraft:dripstone_block".to_string()
++        };
+         let dripstone = registry
+-            .default_state("minecraft:dripstone_block")
++            .default_state(&base_name)
+             .ok_or(DecodeError::Field("dripstone block"))?;
+         let pointed = registry
+             .default_state("minecraft:pointed_dripstone")
+diff --git a/crates/horizon-world/src/worldgen/feature_graph.rs b/crates/horizon-world/src/worldgen/feature_graph.rs
+index 014ea3f42..ce4323b25 100644
+--- a/crates/horizon-world/src/worldgen/feature_graph.rs
++++ b/crates/horizon-world/src/worldgen/feature_graph.rs
+@@ -638,7 +638,9 @@ impl FeatureDefinition {
+                 remaining,
+             )
+             .map(|f| Self::SpeleothemCluster(Box::new(f))),
+-            "minecraft:large_dripstone" => super::dripstone::LargeDripstoneFeature::decode(
++            // 26.4: `crevasse` (ice caves) is not ported yet; it decodes as a feature that places nothing.
++            "minecraft:crevasse" => Ok(Self::NoOp),
++            "minecraft:large_dripstone" | "minecraft:large_speleothem" => super::dripstone::LargeDripstoneFeature::decode(
+                 json,
+                 blocks.ok_or(DecodeError::Field("large dripstone bindings"))?,
+                 depth,
