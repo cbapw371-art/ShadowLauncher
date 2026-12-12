@@ -1,5 +1,9 @@
 name: Build Shadow APK (Rust 26.3 dan 26.4, mesin terpisah per versi)
 
+# CACHE MESIN: mesin yang sudah sukses dibangun disimpan di GitHub Actions cache (kunci = isi patch + versi).
+# Run berikutnya langsung memakai cache dan melewati build mesin itu; hanya mesin yang kodenya berubah (mis. 26.4) yang dibangun ulang.
+# Paksa bangun ulang: centang force_rebuild, atau naikkan ENGINE_CACHE_REV di job engine.
+
 # Taruh sebagai .github/workflows/build.yml (ganti workflow lama). Tidak perlu upload zip lagi.
 # Di root repo tetap: ShadowLauncher.zip dan shadow-signing.jks.
 #
@@ -28,6 +32,14 @@ on:
         description: 'Mesin 26.4: bangkitkan juga tabel LAN lewat dekompilasi (+15 menit, opsional)'
         type: boolean
         default: false
+      force_rebuild:
+        description: 'Abaikan cache mesin, bangun ulang 26.3 dan 26.4 dari nol'
+        type: boolean
+        default: false
+      reuse_run_id:
+        description: 'Opsional, isi sekali saja: ID run lama (angka di URL .../actions/runs/ID) yang punya artifact engine-26.3. Mesin 26.3 diambil dari situ dan masuk cache, tanpa dibangun ulang'
+        type: string
+        default: ''
 
 jobs:
   diff:
@@ -405,6 +417,9 @@ jobs:
     if: ${{ inputs.build_apk }}
     needs: payload
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 180
     # Mesin 26.4 masih dalam porting: kalau kaki 26.4 gagal, APK tetap dibangun dengan mesin 26.3.
     continue-on-error: ${{ matrix.version == '26.4' }}
@@ -417,6 +432,7 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_DEV_DEBUG: '0'
       HORIZON_TELEMETRY_URL: 'off'
+      ENGINE_CACHE_REV: 'v1'   # naikkan (v2, v3...) kalau mau paksa bangun ulang semua mesin
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -427,7 +443,71 @@ jobs:
           tar xzf payload.tgz -C /tmp/payload
           ls /tmp/payload
 
+      - name: Hitung kunci cache mesin ${{ matrix.version }}
+        id: ckey
+        run: |
+          set -e
+          {
+            cat /tmp/payload/horizon_patch.py
+            find /tmp/payload/horizon -type f | sort | xargs cat
+            echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
+            if [ "$MC_VERSION" = "26.4" ]; then
+              cat /tmp/payload/bump_pin.py
+              find /tmp/payload/ports -type f | sort | xargs cat
+              echo "regen_lan=${{ inputs.regen_lan }}"
+            fi
+          } | sha256sum | cut -c1-20 > key.txt
+          echo "key=engine-$MC_VERSION-$(cat key.txt)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Pulihkan cache mesin ${{ matrix.version }} (kalau pernah sukses dibangun)
+        id: ecache
+        if: ${{ !inputs.force_rebuild }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            stage
+            stage-base
+          key: ${{ steps.ckey.outputs.key }}
+
+      - name: Ambil mesin 26.3 dari run lama (reuse_run_id) - artifact engine-26.3
+        if: ${{ matrix.version == '26.3' && inputs.reuse_run_id != '' && !inputs.force_rebuild && steps.ecache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: engine-26.3
+          path: stage
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Ambil mesin 26.3 dari run lama (reuse_run_id) - artifact engine-base
+        if: ${{ matrix.version == '26.3' && inputs.reuse_run_id != '' && !inputs.force_rebuild && steps.ecache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: engine-base
+          path: stage-base
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Cek apakah mesin ${{ matrix.version }} sudah ada (cache atau run lama)
+        id: have
+        run: |
+          skip=false
+          if [ -f "stage/engines/$MC_VERSION/libhorizon_android.so" ] && [ -f "stage/engines/$MC_VERSION/engine-data.zip" ]; then
+            if [ "$MC_VERSION" != "26.3" ] || [ -d stage-base/gradle-assets ]; then skip=true; fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          echo "Mesin $MC_VERSION sudah ada: $skip (cache-hit='${{ steps.ecache.outputs.cache-hit }}')"
+
+      - name: Mesin ${{ matrix.version }} dipakai ulang, build dilewati
+        if: ${{ steps.have.outputs.skip == 'true' }}
+        run: |
+          ls -lh "stage/engines/$MC_VERSION"
+          echo "Mesin $MC_VERSION dipakai ulang (cache / run lama), tidak dibangun ulang." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Ambil Horizon-Android, tambal, hapus total launcher-nya
+        if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
           set -e
           git clone https://github.com/GoyDevv/Horizon-Android h
@@ -440,7 +520,7 @@ jobs:
           grep -rn "launcher::Launcher" h/crates --include=*.rs && { echo "::error::kode launcher Horizon masih dirujuk"; exit 1; } || echo "launcher Horizon terhapus total"
 
       - name: Mesin 26.4 - naikkan pin 26.3 -> 26.4 dari manifest resmi Mojang
-        if: ${{ matrix.version == '26.4' }}
+        if: ${{ matrix.version == '26.4' && steps.have.outputs.skip != 'true' }}
         id: bump
         run: |
           set -o pipefail
@@ -449,31 +529,35 @@ jobs:
           python3 tools/gen_version_consts.py --jar ".local/minecraft/$MC_VERSION/jars/client.jar" 2>&1 | tee -a ../pin-bump.log
 
       - name: Mesin 26.4 - terapkan patch fitur (ports/26.4/*.patch) dengan pengaman kompilasi
-        if: ${{ matrix.version == '26.4' }}
+        if: ${{ matrix.version == '26.4' && steps.have.outputs.skip != 'true' }}
         run: bash /tmp/payload/ports/apply.sh /tmp/payload/ports/26.4 horizon-world
 
       - name: Pastikan kode mesin ini memang versi ${{ matrix.version }}
+        if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
           grep -q "VANILLA_VERSION: &str = \"$MC_VERSION\"" h/crates/horizon-core/src/version.rs || { echo "::error::version.rs tidak berisi $MC_VERSION"; grep -n VANILLA_VERSION h/crates/horizon-core/src/version.rs; exit 1; }
           grep -n '"version"' h/research-lock.json | head -2
 
       - uses: actions/setup-java@v4
+        if: ${{ steps.have.outputs.skip != 'true' }}
         with:
           distribution: temurin
           java-version: ${{ steps.bump.outputs.java_major || '25' }}
 
       - uses: gradle/actions/setup-gradle@v4
+        if: ${{ steps.have.outputs.skip != 'true' }}
         with:
           gradle-version: '8.14'
 
       - name: Pasang Android SDK/NDK
+        if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [[ -x "$sdkmanager" ]] || sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
           yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' >/dev/null
 
       - name: Mesin 26.4 - perbaiki oracle FaceVisibility (IceBlock punya skipRendering sendiri di 26.4)
-        if: ${{ matrix.version == '26.4' }}
+        if: ${{ matrix.version == '26.4' && steps.have.outputs.skip != 'true' }}
         run: |
           python3 - <<'EOF_FIX'
           import pathlib
@@ -495,7 +579,21 @@ jobs:
           EOF_FIX
           grep -n 'IceBlock' -A6 h/mods/horizon/src/test/java/dev/horizonlab/parity/VanillaFaceVisibilityOracle.java
 
+      - name: Pulihkan cache kompilasi Rust ${{ matrix.version }} (dependensi tidak dikompilasi ulang)
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            h/.local/ci-target
+          key: cargo-${{ matrix.version }}-${{ env.ENGINE_CACHE_REV }}-${{ hashFiles('h/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            cargo-${{ matrix.version }}-${{ env.ENGINE_CACHE_REV }}-${{ hashFiles('h/Cargo.lock') }}-
+            cargo-${{ matrix.version }}-${{ env.ENGINE_CACHE_REV }}-
+
       - name: Siapkan tabel mesin dari unduhan resmi Mojang (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
         working-directory: h
         run: |
           set -o pipefail
@@ -504,7 +602,7 @@ jobs:
           ls -la .local/datagen/out/reports/ || true
 
       - name: Log eksporter Java (hanya kalau persiapan gagal)
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.have.outputs.skip != 'true' }}
         run: |
           mkdir -p logs-extra
           # Error javac ada di server.log / client.log dalam folder tersembunyi .local/exporters/.<key>-<pid>/
@@ -513,7 +611,7 @@ jobs:
           done
 
       - name: Mesin 26.4 - bangkitkan ID paket (ids.rs) dari packets.json resmi
-        if: ${{ matrix.version == '26.4' }}
+        if: ${{ matrix.version == '26.4' && steps.have.outputs.skip != 'true' }}
         working-directory: h
         run: |
           set -o pipefail
@@ -522,11 +620,11 @@ jobs:
           git diff --stat -- research-lock.json crates/horizon-core/src/version.rs crates/horizon-protocol/src/ids.rs | tee -a ../regen.log
 
       - name: Mesin 26.4 - terapkan patch pasca-ID (protokol login 26.4)
-        if: ${{ matrix.version == '26.4' }}
+        if: ${{ matrix.version == '26.4' && steps.have.outputs.skip != 'true' }}
         run: bash /tmp/payload/ports/apply.sh /tmp/payload/ports/26.4-post none
 
       - name: Mesin 26.4 - bangkitkan tabel LAN dari dekompilasi (opsional)
-        if: ${{ matrix.version == '26.4' && inputs.regen_lan }}
+        if: ${{ matrix.version == '26.4' && inputs.regen_lan && steps.have.outputs.skip != 'true' }}
         continue-on-error: true
         working-directory: h
         run: |
@@ -539,6 +637,7 @@ jobs:
           git diff --stat -- crates/horizon-client/src/lan crates/horizon-world/src/datafix | tee -a ../regen-lan.log
 
       - name: Bangun mesin Horizon ${{ matrix.version }} (arm64, API 27) tanpa launcher
+        if: ${{ steps.have.outputs.skip != 'true' }}
         working-directory: h
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/h/.local/ci-target
@@ -549,7 +648,19 @@ jobs:
             --ndk-version 28.2.13676358 --build-tools-version 35.0.0 2>&1 | tee ../horizon-build.log
           ls -lh .local/android/gradle-jni/arm64-v8a/ .local/android/gradle-assets/
 
+      - name: Simpan cache kompilasi Rust ${{ matrix.version }} (juga kalau build gagal, supaya percobaan berikutnya cepat)
+        if: ${{ always() && steps.have.outputs.skip != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            h/.local/ci-target
+          key: cargo-${{ matrix.version }}-${{ env.ENGINE_CACHE_REV }}-${{ hashFiles('h/Cargo.lock') }}-${{ github.run_id }}
+
       - name: Kemas mesin ${{ matrix.version }}
+        if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
           set -e
           mkdir -p "stage/engines/$MC_VERSION"
@@ -562,6 +673,15 @@ jobs:
             cp -r h/.local/android/gradle-assets/. stage-base/gradle-assets/
           fi
           ls -lh "stage/engines/$MC_VERSION"
+
+      - name: Simpan cache mesin ${{ matrix.version }} (hanya kalau build sukses atau diambil dari run lama)
+        if: ${{ steps.ecache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            stage
+            stage-base
+          key: ${{ steps.ckey.outputs.key }}
 
       - uses: actions/upload-artifact@v4
         with:
