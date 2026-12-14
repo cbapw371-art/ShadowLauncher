@@ -484,6 +484,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
+            echo "shadow-patch=ikon-dunia-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -715,6 +716,51 @@ jobs:
           print("rust_patch2 selesai")
           EOF_RUSTPATCH2
           python3 rust_patch2.py h 2>&1 | tee rust-patch2.log
+      - name: Patch tambahan Shadow - logo dunia tidak hitam (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          set -e
+          cat > icon_patch.py <<'EOF_ICON'
+          import sys, pathlib
+          h = pathlib.Path(sys.argv[1]) / "crates"
+          fails = []
+          def sub(path, old, new):
+              p = h / path
+              s = p.read_text(encoding="utf-8")
+              if new in s:
+                  print("(sudah)", path); return
+              if s.count(old) != 1:
+                  fails.append(f"{path}: pola tidak cocok ({s.count(old)}x): {old[:60]!r}"); return
+              p.write_text(s.replace(old, new), encoding="utf-8")
+              print("ok", path)
+          # ikon yang hitam polos dibuang, jadi tampil ikon bawaan dan dibuat ulang saat dunia dimainkan
+          sub("horizon-client/src/title.rs",
+              ".map(|(_, _, p)| p),\n",
+              ".map(|(_, _, p)| p)\n"
+              "                        .filter(|p| {\n"
+              "                            let ok = p.chunks_exact(4).any(|c| c[0] > 12 || c[1] > 12 || c[2] > 12);\n"
+              "                            if !ok {\n"
+              "                                let _ = std::fs::remove_file(&path);\n"
+              "                            }\n"
+              "                            ok\n"
+              "                        }),\n")
+          # gambar ikon selalu diunggah ulang ke atlas (cache lama bisa menyisakan kotak hitam)
+          sub("horizon-client/src/title.rs", "if !already_uploaded {", "if !already_uploaded || slot < usize::MAX {")
+          # jangan simpan tangkapan yang hitam polos
+          sub("horizon-client-render/src/gfx.rs",
+              "        let mut encoder = png::Encoder::new(\n            std::io::BufWriter::new(std::fs::File::create(&request.path)?),",
+              "        if request.size.is_some() && pixels.chunks_exact(4).all(|c| c[0] <= 12 && c[1] <= 12 && c[2] <= 12) {\n"
+              "            return Ok([width, height]);\n"
+              "        }\n"
+              "        let mut encoder = png::Encoder::new(\n            std::io::BufWriter::new(std::fs::File::create(&request.path)?),")
+          sub("horizon-client/src/game.rs",
+              ".is_some_and(|at| at.elapsed() < Duration::from_secs(1))\n        {\n            return;\n        }\n        if icon.path.is_file()",
+              ".is_some_and(|at| at.elapsed() < Duration::from_secs(10))\n        {\n            return;\n        }\n        if icon.path.is_file()")
+          if fails:
+              print("\n".join("::error::" + f for f in fails)); sys.exit(1)
+          EOF_ICON
+          python3 icon_patch.py h 2>&1 | tee icon-patch.log
+
       - name: Bangun mesin Horizon ${{ matrix.version }} (arm64, API 27) tanpa launcher
         if: ${{ steps.have.outputs.skip != 'true' }}
         working-directory: h
@@ -1186,11 +1232,11 @@ jobs:
               print("GAGAL:\n" + "\n".join(bad)); sys.exit(1)
           print("kotlin_patch2 selesai")
           EOF_KTPATCH2
-          python3 tools-shadow2/kotlin_patch2.py "${{ env.PROJ }}" tools-shadow2 2>&1 | tee kotlin-patch2.log
+          python3 tools-shadow2/kotlin_patch2.py "$PROJ" tools-shadow2 2>&1 | tee kotlin-patch2.log
       - name: Pasang animasi intro neon glitch + sound (muncul saat Shadow Launcher dibuka)
         run: |
           set -e
-          D="${{ env.PROJ }}"
+          D="$PROJ"
           mkdir -p "$D/app/src/main/res/raw" intro-tmp
           # Video intro 640x360 H.264 + sound neon glitch (AAC) dalam satu file mp4, +-160 KB, dekode hardware.
           cat > intro-tmp/shadow_intro.b64 <<'EOF_INTRO_B64'
