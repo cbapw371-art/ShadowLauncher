@@ -1813,8 +1813,16 @@ jobs:
           D="$PROJ"
           SRC="$GITHUB_WORKSPACE/shadow-intro"
           # Intro putih HD + sound: kode dan aset diambil dari folder shadow-intro/ di root repo (bukan ditanam di build.yml).
+          # Folder belum diekstrak? Pakai shadow-intro.zip di root repo (zip dengan atau tanpa folder di dalamnya).
+          if [ ! -d "$SRC" ] && [ -f "$GITHUB_WORKSPACE/shadow-intro.zip" ]; then
+            rm -rf "$SRC.tmp"; mkdir -p "$SRC.tmp"
+            unzip -q -o "$GITHUB_WORKSPACE/shadow-intro.zip" -d "$SRC.tmp"
+            P="$(find "$SRC.tmp" -name patch_intro.py -print -quit)"
+            if [ -n "$P" ]; then mv "$(dirname "$P")" "$SRC"; fi
+            rm -rf "$SRC.tmp"
+          fi
           if [ ! -d "$SRC" ]; then
-            echo "::error::Folder shadow-intro/ tidak ada di repo. Upload folder shadow-intro (dari shadow-intro.zip) ke root repo, sejajar dengan ShadowLauncher.zip."
+            echo "::error::Folder shadow-intro/ tidak ada di repo. Upload shadow-intro.zip (atau foldernya) ke root repo, sejajar dengan ShadowLauncher.zip."
             exit 1
           fi
           for f in ShadowIntroView.kt.tpl ShadowIntroActivity.kt.tpl patch_intro.py shadow_intro_icon.webp shadow_intro_word.webp shadow_intro_snd.m4a; do
