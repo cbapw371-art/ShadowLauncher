@@ -258,7 +258,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,aim-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -1958,6 +1958,394 @@ jobs:
           u9/RNnb94N+jAoya+ddMvwC7tp5sk5bLdyrNcWi77RUEeAU1VMwQjp+eryGnWthcybNj91W+NkL/
           qhPBI1jGQNfGdltrWKqZ8xdZ68rs+gYAAA==
           EOF_GZ
+
+      - name: Patch tambahan Shadow - AimAssist (V) + BowAimbot (K), aktif hanya kalau aim_assist.smod ada; pembaca .smod lebih toleran (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          set -e
+          mkdir -p aim
+          cat > aim/aimassist.rs <<'EOF_AIM_RS'
+          //! ShadowLauncher AimAssist + BowAimbot (port ringkas dari Wurst).
+          //! Aktif HANYA kalau paket `aim_assist.smod` ada di folder mods/ atau smods/. Tanpa paket itu, tombol V dan K
+          //! tidak melakukan apa-apa dan tidak ada bidikan yang diubah.
+          //! V = AimAssist (geser bidikan ke player/mob terdekat), K = BowAimbot (busur membidik target dengan hitung gravitasi).
+          use super::{Game, Screen};
+          use horizon_client::text::Text;
+          use std::sync::Mutex;
+          use std::sync::atomic::{AtomicBool, Ordering};
+          use std::time::{Duration, Instant};
+
+          pub const SMOD_ID: &str = "aim_assist";
+
+          static AIM_ON: AtomicBool = AtomicBool::new(false);
+          static BOW_ON: AtomicBool = AtomicBool::new(false);
+          static CHECK: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+          static LAST_TOGGLE: Mutex<Option<Instant>> = Mutex::new(None);
+
+          #[derive(Clone, Copy)]
+          struct Cfg {
+              range: f64,
+              fov: f32,
+              speed: f32,
+              bow_range: f64,
+              bow_fov: f32,
+              bow_speed: f32,
+              players: bool,
+              mobs: bool,
+              animals: bool,
+              lead: bool,
+              los: bool,
+              at: f64,
+          }
+
+          const DEFAULT: Cfg = Cfg {
+              range: 6.0,
+              fov: 120.0,
+              speed: 12.0,
+              bow_range: 80.0,
+              bow_fov: 360.0,
+              bow_speed: 180.0,
+              players: true,
+              mobs: true,
+              animals: false,
+              lead: true,
+              los: true,
+              at: 0.5,
+          };
+
+          static CFG: Mutex<Cfg> = Mutex::new(DEFAULT);
+
+          fn load_cfg(game: &std::path::Path) -> Cfg {
+              let mut c = DEFAULT;
+              let Ok(text) = std::fs::read_to_string(game.join("config").join(SMOD_ID).join("config.json")) else {
+                  return c;
+              };
+              let Ok(j) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else {
+                  return c;
+              };
+              let num = |k: &str, d: f64| j.get(k).and_then(|v| v.as_f64()).unwrap_or(d);
+              let flag = |k: &str, d: bool| j.get(k).and_then(|v| v.as_bool()).unwrap_or(d);
+              c.range = num("range", c.range).clamp(1.0, 64.0);
+              c.fov = num("fov", f64::from(c.fov)).clamp(1.0, 360.0) as f32;
+              c.speed = num("speed", f64::from(c.speed)).clamp(0.5, 180.0) as f32;
+              c.bow_range = num("bow_range", c.bow_range).clamp(4.0, 200.0);
+              c.bow_fov = num("bow_fov", f64::from(c.bow_fov)).clamp(1.0, 360.0) as f32;
+              c.bow_speed = num("bow_speed", f64::from(c.bow_speed)).clamp(0.5, 180.0) as f32;
+              c.players = flag("players", c.players);
+              c.mobs = flag("mobs", c.mobs);
+              c.animals = flag("animals", c.animals);
+              c.lead = flag("lead", c.lead);
+              c.los = flag("checklos", c.los);
+              c.at = match j.get("aimat").and_then(|v| v.as_str()) {
+                  Some("head") => 0.9,
+                  Some("feet") => 0.05,
+                  _ => 0.5,
+              };
+              c
+          }
+
+          /// Paket aim_assist.smod terpasang? Dicek ulang tiap 3 detik; kalau hilang, kedua fitur langsung mati.
+          pub fn enabled() -> bool {
+              let Ok(mut g) = CHECK.lock() else { return false };
+              if let Some((t, v)) = *g {
+                  if t.elapsed() < Duration::from_secs(3) {
+                      return v;
+                  }
+              }
+              let dir = Game::game_dir();
+              let v = horizon_client::smod::scan(&dir).iter().any(|i| i.id == SMOD_ID);
+              if v {
+                  if let Ok(mut c) = CFG.lock() {
+                      *c = load_cfg(&dir);
+                  }
+              } else {
+                  AIM_ON.store(false, Ordering::Relaxed);
+                  BOW_ON.store(false, Ordering::Relaxed);
+              }
+              *g = Some((Instant::now(), v));
+              v
+          }
+
+          fn cfg() -> Cfg {
+              CFG.lock().map(|c| *c).unwrap_or(DEFAULT)
+          }
+
+          fn wrap(a: f32) -> f32 {
+              let mut a = a % 360.0;
+              if a > 180.0 {
+                  a -= 360.0;
+              }
+              if a < -180.0 {
+                  a += 360.0;
+              }
+              a
+          }
+
+          fn angles(from: [f64; 3], to: [f64; 3]) -> (f32, f32) {
+              let (dx, dy, dz) = (to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+              let yaw = dz.atan2(dx).to_degrees() as f32 - 90.0;
+              let pitch = -(dy.atan2((dx * dx + dz * dz).sqrt())).to_degrees() as f32;
+              (wrap(yaw), pitch)
+          }
+
+          fn step_to(cur: f32, want: f32, step: f32) -> f32 {
+              cur + wrap(want - cur).clamp(-step, step)
+          }
+
+          const GRAV: f64 = 0.05;
+          const DRAG: f64 = 0.99;
+
+          fn height_at(v: f64, elev_deg: f64, d: f64) -> Option<(f64, f64)> {
+              let e = elev_deg.to_radians();
+              let (mut hx, mut hy) = (0.0f64, 0.0f64);
+              let (mut vx, mut vy) = (v * e.cos(), v * e.sin());
+              for t in 1..=400 {
+                  let (nx, ny) = (hx + vx, hy + vy);
+                  if nx >= d {
+                      let f = (d - hx) / (nx - hx).max(1e-9);
+                      return Some((hy + (ny - hy) * f, t as f64 - 1.0 + f));
+                  }
+                  hx = nx;
+                  hy = ny;
+                  vx *= DRAG;
+                  vy = vy * DRAG - GRAV;
+              }
+              None
+          }
+
+          /// Sudut elevasi (derajat) dan waktu terbang (tick) agar panah mengenai (jarak mendatar d, selisih tinggi dy).
+          fn solve_elevation(v: f64, d: f64, dy: f64) -> Option<(f64, f64)> {
+              let disc = v.powi(4) - GRAV * (GRAV * d * d + 2.0 * dy * v * v);
+              if disc < 0.0 {
+                  return None;
+              }
+              let mut elev = ((v * v - disc.sqrt()) / (GRAV * d)).atan().to_degrees();
+              let mut t = 0.0;
+              for _ in 0..6 {
+                  let (y, tt) = height_at(v, elev, d)?;
+                  t = tt;
+                  elev -= ((y - dy) / d).atan().to_degrees();
+              }
+              Some((elev, t))
+          }
+
+          impl Game<'_> {
+              /// Tombol V (bow = false) atau K (bow = true). Mengembalikan false kalau paket .smod tidak ada (tombol diabaikan).
+              pub(super) fn aimassist_key(&mut self, bow: bool) -> bool {
+                  if !enabled() {
+                      return false;
+                  }
+                  if let Ok(mut l) = LAST_TOGGLE.lock() {
+                      if l.is_some_and(|t| t.elapsed() < Duration::from_millis(300)) {
+                          return true;
+                      }
+                      *l = Some(Instant::now());
+                  }
+                  let flag = if bow { &BOW_ON } else { &AIM_ON };
+                  let on = !flag.load(Ordering::Relaxed);
+                  flag.store(on, Ordering::Relaxed);
+                  let name = if bow { "BowAimbot (K)" } else { "AimAssist (V)" };
+                  let msg = format!("[Aim] {name}: {}", if on { "ON" } else { "OFF" });
+                  self.system_message(Text::literal(&msg));
+                  true
+              }
+
+              /// Target terbaik: (titik bidik, kecepatan per tick). Player lain, mob, dan (opsional) hewan.
+              fn aim_pick(&self, c: &Cfg, eye: [f64; 3], range: f64, fov: f32) -> Option<([f64; 3], [f64; 3])> {
+                  let (cy, cp) = (self.yaw, self.pitch);
+                  let mut best: Option<(f32, [f64; 3], [f64; 3])> = None;
+                  for m in &self.mobs {
+                      if m.id == 0 || m.removed || m.invisible || m.death_time > 0 {
+                          continue;
+                      }
+                      let ok = if &*m.kind.id == "minecraft:player" {
+                          c.players
+                      } else {
+                          match m.kind.category.as_str() {
+                              "monster" => c.mobs,
+                              "creature" => c.animals,
+                              _ => false,
+                          }
+                      };
+                      if !ok {
+                          continue;
+                      }
+                      let p = [m.position.x, m.position.y + m.kind.height * c.at, m.position.z];
+                      let d = ((p[0] - eye[0]).powi(2) + (p[1] - eye[1]).powi(2) + (p[2] - eye[2]).powi(2)).sqrt();
+                      if d > range || d < 0.01 {
+                          continue;
+                      }
+                      let (ty, tp) = angles(eye, p);
+                      let ang = (wrap(ty - cy).powi(2) + (tp - cp).powi(2)).sqrt();
+                      if ang > fov / 2.0 {
+                          continue;
+                      }
+                      if c.los && !self.aim_visible(eye, p, d) {
+                          continue;
+                      }
+                      // Pemain lain di server: kecepatan sering nol, jadi pakai selisih posisi per tick.
+                      let mut vel = [m.velocity.x, m.velocity.y, m.velocity.z];
+                      if vel[0] == 0.0 && vel[2] == 0.0 {
+                          vel = [m.position.x - m.previous.x, m.position.y - m.previous.y, m.position.z - m.previous.z];
+                      }
+                      if best.as_ref().map_or(true, |b| ang < b.0) {
+                          best = Some((ang, p, vel));
+                      }
+                  }
+                  best.map(|(_, p, v)| (p, v))
+              }
+
+              /// Garis pandang: tidak ada blok di antara mata dan titik bidik.
+              fn aim_visible(&self, eye: [f64; 3], to: [f64; 3], dist: f64) -> bool {
+                  let dir = [(to[0] - eye[0]) / dist, (to[1] - eye[1]) / dist, (to[2] - eye[2]) / dist];
+                  self.clip_ray(eye, dir, dist).is_none()
+              }
+
+              fn aim_apply(&mut self, yaw: f32, pitch: f32) {
+                  let pitch = pitch.clamp(-90.0, 90.0);
+                  self.yaw = yaw;
+                  self.pitch = pitch;
+                  if let Some(p) = self.player.as_mut() {
+                      p.yaw = yaw;
+                      p.head_yaw = yaw;
+                  }
+              }
+
+              /// Dipanggil tiap tick klien (lihat native_client_tick_pre).
+              pub(super) fn aimassist_tick(&mut self) {
+                  let (aim_on, bow_on) = (AIM_ON.load(Ordering::Relaxed), BOW_ON.load(Ordering::Relaxed));
+                  if !(aim_on || bow_on) || self.player.is_none() || self.screen != Screen::Playing || !enabled() {
+                      return;
+                  }
+                  let Some(eye) = self.eye_position() else { return };
+                  let c = cfg();
+
+                  // BowAimbot: busur sedang ditarik.
+                  if bow_on {
+                      if let Some((slot, used)) = self.using {
+                          let is_bow = self.stack_in(slot).is_some_and(|s| &*s.item == "minecraft:bow");
+                          if is_bow {
+                              let Some((mut p, vel)) = self.aim_pick(&c, eye, c.bow_range, c.bow_fov) else { return };
+                              let pw = f64::from(used) / 20.0;
+                              let power = ((pw * pw + pw * 2.0) / 3.0).min(1.0);
+                              if power < 0.1 {
+                                  return;
+                              }
+                              let v = power * 3.0;
+                              let base = p;
+                              for _ in 0..3 {
+                                  let d = ((p[0] - eye[0]).powi(2) + (p[2] - eye[2]).powi(2)).sqrt().max(0.5);
+                                  let Some((_, t)) = solve_elevation(v, d, p[1] - eye[1]) else { return };
+                                  if !c.lead {
+                                      break;
+                                  }
+                                  p = [base[0] + vel[0] * t, base[1], base[2] + vel[2] * t];
+                              }
+                              let d = ((p[0] - eye[0]).powi(2) + (p[2] - eye[2]).powi(2)).sqrt().max(0.5);
+                              let Some((elev, _)) = solve_elevation(v, d, p[1] - eye[1]) else { return };
+                              let (ty, _) = angles(eye, p);
+                              let (ny, np) = (
+                                  step_to(self.yaw, ty, c.bow_speed),
+                                  step_to(self.pitch, -elev as f32, c.bow_speed),
+                              );
+                              self.aim_apply(ny, np);
+                              return;
+                          }
+                      }
+                  }
+
+                  // AimAssist: geser bidikan ke target terdekat dari tengah layar.
+                  if aim_on {
+                      if let Some((p, _)) = self.aim_pick(&c, eye, c.range, c.fov) {
+                          let (ty, tp) = angles(eye, p);
+                          let (ny, np) = (step_to(self.yaw, ty, c.speed), step_to(self.pitch, tp, c.speed));
+                          self.aim_apply(ny, np);
+                      }
+                  }
+              }
+          }
+          EOF_AIM_RS
+          cat > aim/patch_aim.py <<'EOF_AIM_PY'
+          import sys, pathlib, shutil
+          h = pathlib.Path(sys.argv[1]); rs = pathlib.Path(sys.argv[2])
+          C = h / "crates/horizon-client/src"
+          fails = []
+
+          def sub(rel, old, new, already=None, optional=False):
+              p = C / rel
+              s = p.read_text(encoding="utf-8")
+              if already and already in s:
+                  print(f"(sudah) {rel}"); return
+              if s.count(old) != 1:
+                  msg = f"{rel}: pola tidak cocok ({s.count(old)}x): {old[:90]!r}"
+                  (print("(peringatan) " + msg) if optional else fails.append(msg)); return
+              p.write_text(s.replace(old, new, 1), encoding="utf-8"); print(f"ok {rel}")
+
+          # 1. modul aimassist
+          shutil.copy(rs, C / "game/aimassist.rs")
+          sub("game.rs", "mod native_hooks;\n", "mod aimassist;\nmod native_hooks;\n", already="mod aimassist;")
+
+          # 2. tombol V = AimAssist, K = BowAimbot (hanya dikonsumsi kalau aim_assist.smod ada)
+          sub("game.rs",
+              "            KeyCode::F5 if self.screen == Screen::Playing => self.cycle_camera(),\n",
+              "            KeyCode::KeyV if self.screen == Screen::Playing && aimassist::enabled() => {\n"
+              "                let _ = self.aimassist_key(false);\n"
+              "            }\n"
+              "            KeyCode::KeyK if self.screen == Screen::Playing && aimassist::enabled() => {\n"
+              "                let _ = self.aimassist_key(true);\n"
+              "            }\n"
+              "            KeyCode::F5 if self.screen == Screen::Playing => self.cycle_camera(),\n",
+              already="self.aimassist_key(false)")
+
+          # 3. satu langkah per tick klien
+          sub("game/native_hooks.rs",
+              "    pub(super) fn native_client_tick_pre(&mut self) {\n        mod_api::dispatch_client_tick_pre(self, mod_api::mods());",
+              "    pub(super) fn native_client_tick_pre(&mut self) {\n        self.aimassist_tick();\n        mod_api::dispatch_client_tick_pre(self, mod_api::mods());",
+              already="self.aimassist_tick();")
+
+          # 4. pembaca .smod lebih toleran: folder induk di dalam zip, BOM, id berhuruf besar/strip, ikon di folder induk
+          sub("smod.rs",
+              '    let raw = read_entry(&mut zip, "smod.json", MAX_MANIFEST).ok_or("smod.json tidak ada")?;\n',
+              '    let has_root = zip.by_name("smod.json").is_ok();\n'
+              '    let prefix: String = if has_root {\n'
+              '        String::new()\n'
+              '    } else {\n'
+              '        zip.file_names()\n'
+              '            .find(|n| n.ends_with("/smod.json") && n.matches(\'/\').count() == 1)\n'
+              '            .map(|n| n[..n.len() - "smod.json".len()].to_owned())\n'
+              '            .unwrap_or_default()\n'
+              '    };\n'
+              '    let raw = read_entry(&mut zip, &format!("{prefix}smod.json"), MAX_MANIFEST).ok_or("smod.json tidak ada")?;\n'
+              '    let raw = if raw.starts_with(&[0xEF, 0xBB, 0xBF]) { raw[3..].to_vec() } else { raw };\n',
+              already="let has_root = zip.by_name")
+          sub("smod.rs",
+              "    if !valid_id(&id) {\n",
+              "    let id: String = id\n"
+              "        .trim()\n"
+              "        .to_ascii_lowercase()\n"
+              "        .chars()\n"
+              "        .map(|c| if c.is_ascii_lowercase() || c.is_ascii_digit() { c } else { '_' })\n"
+              "        .collect();\n"
+              "    if !valid_id(&id) {\n",
+              already="let id: String = id\n        .trim()")
+          sub("smod.rs",
+              "    let icon = candidates\n        .iter()\n        .find_map(|n| read_entry(&mut zip, n, MAX_ICON));",
+              "    let icon = candidates.iter().find_map(|n| {\n"
+              "        read_entry(&mut zip, &format!(\"{prefix}{n}\"), MAX_ICON).or_else(|| read_entry(&mut zip, n, MAX_ICON))\n"
+              "    });",
+              already='format!("{prefix}{n}")')
+
+          # 5. di daftar mod, .smod tampil AKTIF kecuali dimatikan (bukan mati karena belum pernah di-enable)
+          sub("android/catalog.rs",
+              "            let enabled = on.enabled.contains(&info.id) && !on.disabled.contains(&info.id);\n            if let Some(bytes) = &info.icon",
+              "            let enabled = !on.disabled.contains(&info.id);\n            if let Some(bytes) = &info.icon",
+              optional=True)
+
+          if fails:
+              print("GAGAL:\n" + "\n".join(fails)); sys.exit(1)
+          print("patch aim selesai")
+          EOF_AIM_PY
+          python3 aim/patch_aim.py h aim/aimassist.rs 2>&1 | tee rust-aim.log
 
       - name: Patch tambahan Shadow - loading cepat dan anti kejang (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
