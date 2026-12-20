@@ -258,7 +258,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,aim-1,tlm-fix-1,aim-2,aim-3,span-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -2485,6 +2485,122 @@ jobs:
           42MomYU7TJKnfCyWoUjivkiiCNkh07yulibGPqS510uxO+Y6rE8D0OFj919PuvnkITh09Qwr0zCr
           eUhsSUz4xBObAzE9xz1jzniW28Hq70XzdzL9LkaH2aNEJ2ZI3/oQ879I8k5ZPlaaQZ7d5cZ/KQ2l
           OT48riyivvW39dt184sc+Ha8faEd1dhcirP9pzx3/gIU+RTW8wUAAA==
+          EOF_GZ
+
+      - name: Patch tambahan Shadow - laporan maid ke log dan kartu YSM lebih hidup (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_GZ' | gunzip | bash -eo pipefail
+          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
+          t+ly8A88t5VIxA4AAA==
+          EOF_GZ
+
+      - name: Patch tambahan Shadow - perbaikan GUI YSM (laporan menimpa kartu, anggaran kartu) (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_GZ' | gunzip | bash -eo pipefail
+          H4sIAAAAAAAC/41UXW/TQBB896/Yug+1hePEKUWQJn2pKKqgohJCoipVtLHXzsn3Yd2dSUJafjvr
+          pIEUBKoly+e72dnZ2dWpuhAWeg1UrSjFMsjRw9njT5/ftFnBeHz09uPF9N3ny4vLL9Prm6NAqMZY
+          D27lEmjQz6WYBdYYD5Pdb3rN34gBKdrq2212FwcFlUCF8JEl2YUJ6+JRAPw0HLcJ7wOfbbZcR5Va
+          wmLqaekj0rkphK4mYevL3usw3qBKY8HIIgFNCxB6S7rl7B5Rgktz02ofMSqGgwlkv083aVggLVlT
+          GVZYoRzBmhU8jKAxEiE3ualhvc/xsGQIL25HrwZ3B/bhUchOsmPJjcScop2sBLItpEkXVnjalsO+
+          /V3ROROEuUVPrj83Vnw3updLQdr3nc37YXAIH5CNRy6UlNAFCl7OUa8QPKpGSKhRYguKFOoKvCiw
+          BiwQlClI9kvWRBYcKgRHDBUQbaM5hRUQXglNnL/0YXzKyRzNSLaqA4i69bscDnlGCkahhRlZ4QSM
+          J8fwyF6wJEWaJwRZjfUt01jPAo2aGclqJafXabCZhHN4AWy8ov7KqanLLZFOrQsTuN14FoV7rZTC
+          +VSSjmLOB8ew/qr3WynJQ8nt74ZQpjnaIjqJT8Nk259/E2XPJIqTgIf4EN53RY2ADa6wawXLn7ET
+          2RCUg2jW1rw3fBlvjPDdmeQFeokOFNZOKJTwI8uW3EN2i7yoE3Btg+wy+9aCJ48NWJ6MpzaxQ0+t
+          8YOUJDaOiihO0U2VkFwZF3U2YQFwf8/Y/4JYMoPiZM9qdkebBfSgSjO+Bwbp8IQxv/aGMOa9wQms
+          O+7nB7zhgK1/DRfmo9DUI+D7BG4+XfHgP7ldgmbl50Yf/3EJzYOf7UH8RqsEAAA=
+          EOF_GZ
+
+      - name: Patch tambahan Shadow - TLM GUI bergaya TLM (Utama/Tugas/Model/Info), tugas Ikut/Jaga/Serang, bubble chat, pengaman maid tidak terlihat (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_GZ' | gunzip | bash -eo pipefail
+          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
+          onboru2Fo87/An/osKl7RwAA
           EOF_GZ
 
       - name: Patch tambahan Shadow - loading cepat dan anti kejang (${{ matrix.version }})
