@@ -258,7 +258,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,aim-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,aim-1,tlm-fix-1,aim-2,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -2347,6 +2347,68 @@ jobs:
           print("patch aim selesai")
           EOF_AIM_PY
           python3 aim/patch_aim.py h aim/aimassist.rs 2>&1 | tee rust-aim.log
+
+      - name: Patch tambahan Shadow - perbaikan TLM dan YSM (skala model, arah pandang, suara maid, bawaan wajah, kartu) (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_GZ' | gunzip | bash -eo pipefail
+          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
+          SGbBGAAA
+          EOF_GZ
+
+      - name: Patch tambahan Shadow - perbaikan AimAssist dan BowAimbot (dipanggil tiap tick) (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_GZ' | gunzip | bash -eo pipefail
+          H4sIAAAAAAAC/3VTXW/UMBB8z69YjERjkfNx4gXdl8QDlfqAWvEEoihaEidZ4jiW7VzvqPrf2Vzu
+          oC1gKYmjzK5nZiddW5KHmQOkrqJ9UmCE7ellzpdyB1ivLz5cX+bvrz5eXn3Ob75cJNS53kcIh5CB
+          w9gY+p442Jz36oafKX9V6Ovd18U3CXMQhceow7zpPf3s7awwpG2cB1/Ma+y08kEkYeyhvMYyj3of
+          U22LviRbb8QQq9k7IROqQARtKsUUMQQKMY9UtKlcCSALYZkAL+fJxlSkYSixkfAUCyU5tHVNRsjV
+          qEHpPcX0jUx6UzIBMXaoLBz7vuoG1skHSpht4ZMOg4nrVG7h/tbCaTGniVLNglTDXfKg/U77x6Bx
+          eR0Hb+G6TVMpV3++PdxaMSoLqugHJs4dJLzYwGJS85tiJWqs0SzB9QYnfhKKvuhbuH9c+7Bnp16C
+          xUg7nU9GH6XnzmuuK7EFN9gDgtPdZAWbAp0OZDP4gbx/ZtmpRnuLDQMM2hW4cyV6OpMZInbIR6eM
+          GTyUgyVkcyyHjBjIA5qMCQybjTcw+o4jN5VLlTh15ynqafyBo+AMFnpUlcE4ntfTeI62/DMGbGUG
+          C5nB39k5paJvl/9NBBNBd2TD+CehT9whNr19++zfaJJfBGUt1kIDAAA=
+          EOF_GZ
 
       - name: Patch tambahan Shadow - loading cepat dan anti kejang (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
