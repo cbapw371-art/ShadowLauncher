@@ -2311,8 +2311,8 @@ jobs:
               '        String::new()\n'
               '    } else {\n'
               '        zip.file_names()\n'
-              '            .find(|n| n.ends_with("/smod.json") && n.matches(\'/\').count() == 1)\n'
-              '            .map(|n| n[..n.len() - "smod.json".len()].to_owned())\n'
+              '            .find(|n| n.as_deref().map(|s| s.ends_with("/smod.json") && s.matches('/').count() == 1).unwrap_or(false))
+.map(|n| n.expect("REASON").len() - "smod.json".len()).to_owned())\n'
               '            .unwrap_or_default()\n'
               '    };\n'
               '    let raw = read_entry(&mut zip, &format!("{prefix}smod.json"), MAX_MANIFEST).ok_or("smod.json tidak ada")?;\n'
