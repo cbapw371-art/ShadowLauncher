@@ -258,7 +258,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-2,smod-konten-1,tlm-item-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-2,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -3067,6 +3067,57 @@ jobs:
           python3 X/gw.py h
           rm -rf X
           echo "ok: god-wand + renderer + item smod + maid egg asli"
+      - name: Patch tambahan Shadow - smod dicari di semua folder (item creative dan /give) + telur maid otomatis (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_GZ' | gunzip | bash -eo pipefail
+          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
+          zkrNKKZYjp+ZEIDG6/0L+lXLkhscAAA=
+          EOF_GZ
       - name: Bangun mesin Horizon ${{ matrix.version }} (arm64, API 27) tanpa launcher
         if: ${{ steps.have.outputs.skip != 'true' }}
         working-directory: h
