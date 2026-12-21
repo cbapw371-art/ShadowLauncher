@@ -258,7 +258,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-2,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-2,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1,smod-overlay-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -3118,6 +3118,48 @@ jobs:
           Kz/Te6gHJDpPuz/gOAUEt3lf2Stu7DRXz5bvMqc9PWd7eowf9EQyzZmXIzPcnLfsemh8bb8Ce4Kw
           zkrNKKZYjp+ZEIDG6/0L+lXLkhscAAA=
           EOF_GZ
+      - name: Patch tambahan Shadow - item smod gagal dimuat (overlay konten di penyimpanan privat) (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          C = pathlib.Path("h/crates/horizon-client/src")
+          def edit(rel, old, new):
+              p = C / rel
+              s = p.read_text(encoding="utf-8")
+              if s.count(old) != 1:
+                  raise SystemExit(f"gagal: {rel}: pola cocok {s.count(old)}x: {old[:70]!r}")
+              p.write_text(s.replace(old, new), encoding="utf-8")
+              print("ok", rel)
+
+          # 1) Folder game di penyimpanan bersama tidak mendukung symlink: overlay konten gagal, semua item smod hilang.
+          edit("game/mods.rs", 'match mod_content::resource_root(root, &mods, &here.join(".cache")) {',
+          '''let content_cache = if cfg!(target_os = "android") {
+                  horizon_client::logging::private_home().join(".cache")
+              } else {
+                  here.join(".cache")
+              };
+              match mod_content::resource_root(root, &mods, &content_cache) {''')
+          edit("game/mods.rs", '            log::warn!("Horizon: content mods not loaded: {e}");\n            register_mob_effects(&[]);\n            register_entity_types(&[]);',
+          '            log::warn!("Horizon: content mods not loaded: {e}");\n            horizon_client::smod::note(&here, &format!("overlay konten GAGAL: {e:?}"));\n            register_mob_effects(&[]);\n            register_entity_types(&[]);')
+          # 2) Cadangan kalau symlink tetap ditolak: hard link / salin.
+          edit("mod_content.rs", "    std::os::unix::fs::symlink(target, at)\n}",
+          '''    if std::os::unix::fs::symlink(target, at).is_ok() {
+                  return Ok(());
+              }
+              if target.is_dir() {
+                  fs::create_dir_all(at)?;
+                  for entry in fs::read_dir(target)?.flatten() {
+                      link(&entry.path(), &at.join(entry.file_name()))?;
+                  }
+                  Ok(())
+              } else if fs::hard_link(target, at).is_ok() {
+                  Ok(())
+              } else {
+                  fs::copy(target, at).map(|_| ())
+              }
+          }''')
+          PY
       - name: Bangun mesin Horizon ${{ matrix.version }} (arm64, API 27) tanpa launcher
         if: ${{ steps.have.outputs.skip != 'true' }}
         working-directory: h
