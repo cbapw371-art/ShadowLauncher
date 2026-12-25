@@ -167,7 +167,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-6,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1,smod-overlay-1,maid-ai-1,tlm-gui-2,maid-model-1,ysm-fp-arm-1,tlm-bubble-1,maid-gui-asli-1,maid-kerja-altar-1,maid-ai-model-1,maid-item-nisan-1,maid-tangan-1,maid-tlm-lengkap-1,ysm-gui-1,ysm-gui-2,ysm-setelan-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-6,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1,smod-overlay-1,maid-ai-1,tlm-gui-2,maid-model-1,ysm-fp-arm-1,tlm-bubble-1,maid-gui-asli-1,maid-kerja-altar-1,maid-ai-model-1,maid-item-nisan-1,maid-tangan-1,maid-tlm-lengkap-1,ysm-gui-1,ysm-gui-2,ysm-setelan-1,maid-tekstur-1"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -1925,6 +1925,15 @@ jobs:
           LWR7Imv4cT4H+3aA+dLfGyJ5JH5l/h21PBKWkz4xI2ljQOZpg2evWZF/AnwSVwufaKHWNPfw90sOb5wuTxkewVdGvF5KFB1urH/cU9b1V3tbkbVDB6N8jtkMysfJ5iO5OywIGM8rLwqKp+HpdEVO0gH8T8JtJjvS2fqc4GGSuhc8Ez3Qog7akFz6UTB2ACWq3dyLuxS7LlSR/GpxUcx1ifQoo/V8L6WroHnw7RRNtD6fEewHbziUSVwF1uVoVg5aknZftwh31wjimcFsgQbeHskwCltweM+S0A8tPtcqyBrFU0+HrA95ZQuMo+BNjQ2KRFFz7Gr2yfpl/2kU/E+rFHMoLJKVU72pHgdiNhfDehMmuFzC4mahmJU2ZNKKggxzfpwvrfaKklEMTijeTQUaJc0+2PBHsZ1Z+uFhZLXM2Uh/yHU26hdFY280QiyEsSR3pu0uzd0G/DFgWMlQp0Ebj1Kv3I9g88LTQHKwclCJp3uT3RGBEvD5Ipap6Nms0v2iQu+yHjSH9UkTj5GAlwkwbpXGng3YGWQTr/jQd4p/3wSdWLjw3K0e6WEAtrzyaE5Z5IiABY6OBprhhsDCBsw40GYcrosUdqlgBywQHMg6Vnk2ZOdsGpkD9d/c5MccR5FR3orJ0M0nGt1Fph4MYakxJm+e6Iqywnq6B9puiWGvZlS2d8kkL2lN7AKODzpkhdSbnSDRFQcx4C6ghGHyTNdFfCyssu86A8/IMin6JHCijspTlc1dEzL/UDpiMsqhMPVtWmHJdSJ2F5AyTDk0rWGMQZ0eG2kuXFTtkh7lp+yuSlFnJTUbqCsgmOO+G+4GE9vBkDuuPb5nQUNkDTbo0rogzCeBAcYX/G1jU6yuUY65ZyiYkcazblUN65LWOTwT4iSR9T6cUQ9DNcIMeZ9IKXxSt1q7gGurGel2RcCkf0Fk0z2ypAhx5BqYEmtaWGh7E82U7SuH0XpQfCqSkhcKA5ii0EpyGNmyzJyVT38X8GKk
           pnisLCcPcK87wvhe6lIOPMoUUSJ9xbkwt4Vt61RUgXVV5Yt/S8WnpzJXjFObmyQljOmr+m4ejIXkyMd2HW0vFZk3i1njteh/knGu27KflTIeWo/xoGeiT6yiuaomB7iPkc7rcr916xA5fdRJPuC8eGo+2JwveO5n1mnMHPTRcOad7j1zXaDFpgjG4v/ZQlGHYwAAAMZTuKp7tIluAAHHGMxLAAANFXzfscRn+wIAAAAABFla
           EOF_XZ
+      - name: Patch tambahan Shadow - model maid tidak bolong (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_XZ' | xz -d | bash -eo pipefail
+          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
+          EOF_XZ
       - name: Bangun mesin Horizon ${{ matrix.version }} (arm64, API 27) tanpa launcher
         if: ${{ steps.have.outputs.skip != 'true' }}
         working-directory: h
@@ -2583,6 +2592,58 @@ jobs:
           YQHvniAZZvexze+EjrgTaR+UiR7of8uQHJbsj234Ed/2x5zMae1M2PInnFEdxjj2dEBjKFDYkzZNcyF4AhBFmn7Br+66f8zNTg83s6ZPSar0GsBQIua1RzHpF0Bsfo8yDl1Dv0c83wC3RvKTRf+IIxVyTAz5ykVaoCVL2SrgduLDCtloP8gDDqi5bJkzgo1bBaeTBb7mfjbKxj3o1HvTYid8OQ94ZBCpaCqMgGlE4F8Qf7JNruMfreHuyWwuRwHJXFCKn4POQZCqjhqsKddQBiFEjjWYLsqabmxYQVWK6DPhkfRIDNcOiwrhenhRs2Sx7em2JK/VML8OLrZL0HVcbK8dPRSDZztM7ZWgP3vh1ixRSkDjIzMz26peB/Q7Oz8DVcxaSHnlv+zYhrw7ZGpQQVnOxlN+AppXLf9O+5mOgjrte22w90KiX+Gi21GymGCynie8JQ0Wm3dyRw+yK2+iKHugayyS8KXM/je6apOwR9ojqBemgmzyvt5Pzut4QLTcv9CP5hWBIncdk4h8lTyawGXoZPxMXnee9bS0ydBzFROQSaSY4tyDi8f/uq//ZwIlsK7NTrghXnRajZ/zpKOtEnwr335h1foLgXHmt+AYPoAG6P9WgopKeaQgKFWQ08yEK4vqVkafnEgimWOi8VrqdCLh9CPgh1GaNz5HIFrDY9TRKI7KAphOEDOXWxtZvZ+W15lid2RoEuDCGVX9yETvOfL7OU3holifU+Xtk33Or8e05Ui/1ODmjOEm7oToQChHZ3AWDXe0HZcabU7QYIbkpcmSRDpO8M7mMwyZZMM0Ys/O56G1j81bzAUNEVg8U6M0+A9v5ReqM8RM+zwMT7Ykle4vPjSjsC1MBgthDS60SD0N4rU+3C7uQLB/DRo3EkxhtkudXFt1i3N0xnnBOPpiqqWXJtZc/gtAJVy20bfFBQ5ChDkoIR8K+PtcW1OG9rRfZpcyXLOIvofUgpcegDSvkA6JFMjPuoU2Djf7hfK+
           hAgKmWYHzfl1p4x/dDS93Gb1P/fhRcAbAl3sdiLpHqgQb6ks4KYHv4ujZD7R0hYNYrDsJ6X4O/x/EBMkUQuYfy7GmOq3x+1xcO+m8TwaKHifoMyG4seTNpBR4oE3PWZ/pk7eUkQMAQjeRh7ScFOBAsSrh6jZHJnQVWwlz055N7XAHkqzR3hyJapMRZOCWF3t6QLmxJRJs4UjuwtgykgUqBeMoZdFvCw9bbE45eyLTq57GMzH+i3+Wnkz8e7negABeqfsu4J9U3KDLLdxXitP1LNT7e5pda4lfe6EjAgauBWpJPh5fpyxxc6svy97MPJGLrxIWo+a58BffFidhWTVUyMg/cB7nPmrB7/XyTNQCspfMPD3QrdMKTOHsx7e0F7jZW3F1X/ZYiygn6z5650La3PIq8qvU9/oAX70KKWtkM7SXaLW0Omoe3Ta+zC24ZQuIgHldrHYsCn2BwgQyfMfQuEeDqQNzfNDvVaIkLA7qsfO1mrXU/RsY9vNY95P+si9rAuD+8W5oq72wqGNokiCwkuD33VAI/94ZCnJkrfUzCzL7X9f39Rp2pp12JwLtyqx2rhL2PLVmcspYbwJDDejG78Mo4cHsgrMoiwJ7YlqaK5W443lVrgmHC9pS3YXviCSJ5k0RuC/gcBC9+zZd32xEMecSzak3q5n5g4JFPrPezOmVNAu8nWarw0a6K+5xhWqBfr/LXZ9gIYmthFZUhhuhJAmHIjpQUxvJ8liVCN2CH2VguGuYY7hsaCgCkpYu1dd3oMkvnr+uNioG7bM7LG6Uu/eCaNi1oaC+tgEfC8QXQkrqNEgWot3H2QhKwAAAEniS9t0iEMxAAHqLfyWAQCQW+5hscRn+wIAAAAABFla
           EOF_XZ
+      - name: Patch tambahan Shadow - matikan rendering permukaan alternatif (SurfaceView)
+        run: |
+          python3 - "$PROJ" <<'EOF_TV'
+          import sys, re, pathlib
+          p = pathlib.Path(sys.argv[1]) / "app/src/main/java/com/shadowlauncher/app/GameActivity.kt"
+          t = p.read_text(encoding="utf-8")
+          def sub(pat, rep):
+              global t
+              t, n = re.subn(pat, lambda m: rep, t, flags=re.S)
+              if n != 1:
+                  print("::error::GameActivity.kt tidak cocok: " + pat[:60]); sys.exit(1)
+
+          sub(r"class GameSurface\(ctx: Context\) : SurfaceView\(ctx\) \{", "class GameSurface(ctx: Context) : TextureView(ctx) {\n    var bufW = 0\n    var bufH = 0\n    var nativeSurface: Surface? = null")
+          sub(r"import android\.view\.SurfaceHolder\nimport android\.view\.SurfaceView\n", "import android.view.Surface\nimport android.view.TextureView\nimport android.graphics.SurfaceTexture\n")
+          sub(r"surfaceView\.holder\.setFixedSize\(w, h\)[^\n]*\n\s*surfaceView\.holder\.addCallback\(object : SurfaceHolder\.Callback \{\s*override fun surfaceCreated\(holder: SurfaceHolder\) \{",
+              """surfaceView.bufW = w
+                  surfaceView.bufH = h
+                  surfaceView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                      override fun onSurfaceTextureAvailable(st: SurfaceTexture, viewW: Int, viewH: Int) {
+                          st.setDefaultBufferSize(surfaceView.bufW, surfaceView.bufH) // resolusi render
+                          val surface = Surface(st)
+                          surfaceView.nativeSurface = surface
+                          lastSurfaceWidth = surfaceView.bufW
+                          lastSurfaceHeight = surfaceView.bufH""")
+          t = t.replace("Native.surfaceCreated(holder.surface,", "Native.surfaceCreated(surface,").replace("valid=${holder.surface.isValid} bridge", "valid=${surface.isValid} bridge")
+          sub(r"override fun surfaceChanged\(holder: SurfaceHolder, format: Int, width: Int, height: Int\) \{.*?override fun surfaceDestroyed\(holder: SurfaceHolder\) \{",
+              """override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, viewW: Int, viewH: Int) {
+                          // TextureView mengembalikan ukuran buffer ke ukuran layar; pasang lagi resolusi render.
+                          st.setDefaultBufferSize(surfaceView.bufW, surfaceView.bufH)
+                          if (jvmStarted) {
+                              try { Native.resize(surfaceView.bufW, surfaceView.bufH) } catch (e: Throwable) {
+                                  Log.e("ShadowSurface", "Gagal memperbarui ukuran window native", e)
+                              }
+                          }
+                      }
+                      override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                      override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {""")
+          sub(r"(?<=\"Gagal melepas Surface dari native bridge\", e\)\n)\s*\}\s*\}\s*\}\)\n",
+              """                }
+                          surfaceView.nativeSurface?.release()
+                          surfaceView.nativeSurface = null
+                          return true
+                      }
+                  }
+          """)
+          sub(r"surfaceView\.holder\.setFixedSize\(nw, nh\)", "surfaceView.bufW = nw\n                surfaceView.bufH = nh\n                surfaceView.surfaceTexture?.setDefaultBufferSize(nw, nh)")
+          if re.search(r"\bholder\b", t.split("class GameActivity")[1]):
+              print("::error::masih ada pemakaian holder"); sys.exit(1)
+          p.write_text(t, encoding="utf-8")
+          print("ok: rendering permukaan alternatif (SurfaceView) dimatikan")
+          EOF_TV
+
       - name: Build APK Shadow
         working-directory: ${{ env.PROJ }}
         run: |
