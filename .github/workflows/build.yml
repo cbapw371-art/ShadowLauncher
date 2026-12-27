@@ -167,7 +167,7 @@ jobs:
             cat /tmp/payload/horizon_patch.py
             find /tmp/payload/horizon -type f | sort | xargs cat
             echo "horizon=5ad955a955f3c8ab63da3b7e0cbd26924f38e964 ndk=28.2.13676358 rev=$ENGINE_CACHE_REV v=$MC_VERSION"
-            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-6,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1,smod-overlay-1,maid-ai-1,tlm-gui-2,maid-model-1,ysm-fp-arm-1,tlm-bubble-1,maid-gui-asli-1,maid-kerja-altar-1,maid-ai-model-1,maid-item-nisan-1,maid-tangan-1,maid-tlm-lengkap-1,ysm-gui-1,ysm-gui-2,ysm-setelan-1,maid-tekstur-1,maid-detail-1,datapack-1,datapack-2,cem-1,cem-2,maid-gui-2,cem-3,cit-1,speed-1,ysm-fix-2,fps-batas-1"
+            echo "shadow-patch=ikon-dunia-1,loading-cepat-1,ysm-v3-1,ysm-v4-1,ysm-v5-1,ysm-v6-1,ysm-v7-1,ysm-v8-1,ysm-v9-1,maid-1,maid-2,maid-3,maid-4,maid-5,maid-6,aim-1,tlm-fix-1,aim-2,aim-3,span-1,maid-diag-1,gui-1,tlm-gui-1,maid-wire-1,gear-rec-1,shader-gl-26.3-1,loading-merah-1,menu-langsung-1,ukur-frame-1,gles-layer-copy-1,skala-penuh-1,ukur-dunia-1,ukur-cpu-1,kotak-dua-1,ukur-loop-1,log-folder-1,godwand-6,smod-konten-1,tlm-item-1,smod-dirs-1,starter-egg-1,smod-overlay-1,maid-ai-1,tlm-gui-2,maid-model-1,ysm-fp-arm-1,tlm-bubble-1,maid-gui-asli-1,maid-kerja-altar-1,maid-ai-model-1,maid-item-nisan-1,maid-tangan-1,maid-tlm-lengkap-1,ysm-gui-1,ysm-gui-2,ysm-setelan-1,maid-tekstur-1,maid-detail-1,datapack-1,datapack-2,cem-1,cem-2,maid-gui-2,cem-3,cit-1,speed-1,ysm-fix-2,fps-batas-1,ctm-hemat-2"
             if [ "$MC_VERSION" = "26.4" ]; then
               cat /tmp/payload/bump_pin.py
               find /tmp/payload/ports -type f | sort | xargs cat
@@ -282,26 +282,9 @@ jobs:
       - name: Mesin 26.4 - perbaiki oracle FaceVisibility (IceBlock punya skipRendering sendiri di 26.4)
         if: ${{ matrix.version == '26.4' && steps.have.outputs.skip != 'true' }}
         run: |
-          python3 - <<'EOF_FIX'
-          import pathlib
-          p = pathlib.Path('h/mods/horizon/src/test/java/dev/horizonlab/parity/VanillaFaceVisibilityOracle.java')
-          t = p.read_text()
-          old = 'default -> throw new AssertionError("Unhandled skip-rendering owner "+type);'
-          assert t.count(old) == 1, 'pola skipRendering tidak ditemukan di oracle'
-          new = (
-              'case "IceBlock" -> "same_block";\n'
-              '                    default -> {\n'
-              '                        for(Class<?> up=type.getSuperclass();up!=null;up=up.getSuperclass())\n'
-              '                            if(up.getSimpleName().equals("HalfTransparentBlock"))yield "same_block";\n'
-              '                        System.err.println("WARN skip-rendering owner tidak dikenal: "+type+" -> never");\n'
-              '                        yield "never";\n'
-              '                    }'
-          )
-          p.write_text(t.replace(old, new))
-          print('oracle FaceVisibility ditambal untuk 26.4')
-          EOF_FIX
-          grep -n 'IceBlock' -A6 h/mods/horizon/src/test/java/dev/horizonlab/parity/VanillaFaceVisibilityOracle.java
-
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4APvAgVdADgeStB875BE/U7gSWw40bMeplX8SiKNRHaaUy7U+dr5yetD82aVkya3txj+GQIr7eA1gY2+KSyzEBR5MWsrOYOYm6rSp2e22UQy05Qv8BErgcH3F76pDU+5TW1JE/+uJyz7NzH4kC06ZlLKv3U/rqEkNTcqYGCfHQ4hQETuzsO6si4qkeubVLibxNJ5ie18ErZOH7GybpWC4jQIloC34f2cTpuDBnQFjDRcxel7v1a1cYl2O5cjph0Qj3lJE6a3mcm0zs1RzxGOUovkokheY+b6ZY+4bR5Oy770Mw2DGjs6b+ZfNOHPapR/Ob/7xdmWp6uhNPC30CBcdXbjmW7C0bpvP+786Iceb2ib9E/jWCunFcalsQYwIyZvBJbY9TXM1+4lb4Xylh969JV1HCouTbewRJ4FfOCCySqDzqnWhVB6vu9VNeBzJ85Z8683kxs0cY509ZsIHJcl9sV5VevreIhGKpkQfft7mKOLzXpNQkuW8+xKFIFRmSFX4aWFK4wF95sifC8KN8eXViAmE9Zze+wtINbEhF71xmXdA0SbVi/TGLZo7z+fPt/qWuHD4PPhZCW0ils8PbSowtW1A9RcP0CrFtpha6Crng43A988jF/MpECsQ98zSMPKjCu5GCYED/h+TY+sSB8kNmTs7C90XjMOEOekwXLSXqYr0TJAgN88RhE1VMAAAAAAa0IHktoJAwMAAaEE8AcAAHSwvGexxGf7AgAAAAAEWVo=
+          EOF_XZ
       - name: Pulihkan cache kompilasi Rust ${{ matrix.version }} (dependensi tidak dikompilasi ulang)
         if: ${{ steps.have.outputs.skip != 'true' }}
         uses: actions/cache/restore@v4
@@ -362,94 +345,17 @@ jobs:
       - name: Patch tambahan Shadow - lewati Mojang saat masuk dunia + dunia baru cepat (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
-          set -e
-          cat > rust_patch2.py <<'EOF_RUSTPATCH2'
-          #!/usr/bin/env python3
-          """Patch mesin Rust (Horizon) 26.3 dan 26.4: lewati Mojang saat masuk dunia, dunia baru lebih cepat. Idempotent."""
-          import sys, pathlib
-          h = pathlib.Path(sys.argv[1])
-          fails = []
-
-          def sub(path, old, new, optional=False, already=None):
-              p = h / path
-              s = p.read_text(encoding="utf-8")
-              if already and already in s:
-                  print(f"(sudah) {path}"); return
-              if s.count(old) != 1:
-                  msg = f"{path}: pola tidak cocok ({s.count(old)}x): {old[:70]!r}"
-                  (print if optional else fails.append)(("(lewati) " if optional else "") + msg)
-                  return
-              p.write_text(s.replace(old, new), encoding="utf-8")
-              print(f"ok {path}")
-
-          # 1. Masuk dunia singleplayer/server: tidak menampilkan layar Mojang lagi (hanya saat boot pertama).
-          sub("crates/horizon-client/src/game/startup_menu.rs",
-              "        if self.menu.pending.is_some() || android_boot_loading {",
-              "        // ShadowLauncher: layar Mojang hanya untuk boot pertama; masuk dunia/server tidak memuat ulang Mojang.\n"
-              "        if (self.menu.pending.is_some() && !matches!(self.loaded, Some(Ok(_)))) || android_boot_loading {",
-              already="ShadowLauncher: layar Mojang hanya untuk boot pertama")
-
-          # 2. Dunia baru lebih cepat di HP: jarak render/simulasi awal kecil, tanpa jeda tutup 500 ms (26.4 sudah punya via patch 0019).
-          sub("crates/horizon-client-render/src/settings.rs",
-              "            render_distance: 12,\n            simulation_distance: 12,\n",
-              "            render_distance: if cfg!(target_os = \"android\") { 6 } else { 12 },\n"
-              "            simulation_distance: if cfg!(target_os = \"android\") { 5 } else { 12 },\n",
-              optional=True, already='render_distance: if cfg!(target_os = "android")')
-          sub("crates/horizon-client/src/game/integrated.rs",
-              "LevelLoadTracker::new(if new_world {",
-              "LevelLoadTracker::new(if new_world && !cfg!(target_os = \"android\") {",
-              optional=True, already='if new_world && !cfg!(target_os = "android")')
-
-          if fails:
-              print("\n".join(fails)); sys.exit(1)
-          print("rust_patch2 selesai")
-          EOF_RUSTPATCH2
-          python3 rust_patch2.py h 2>&1 | tee rust-patch2.log
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AhyA+ddADmZSuojhr8q8RskPKwt6RyxCs57pvmAJ1j3KOgJxrfjRmFUgMDvTJGqx4dMQNcivMs/OZb/XkQfrEFTM5vyq7Nu0lsYDdMET5JEbt9IxlQ/P23Qp/2U0TeZvfZFlXCsxwHr/+cF0Jun/deO8jX2VL6ACWSmEQ5+WaIzx1BxnWx48aDr77O3PWbVyDm3jOs9Zpyk4GSiVbAbg54R2dirokPwxUu9v7uHmo4AL6NwDh/iNwYLJkyposfJZw7oJ9PXxXyZTwNUV4hMJI1OJ55I0NE9POVN0L78ycu0CuQ+Edp2zUtFUHiI1+BMwZWky0dbEI6sB6Fj9K6K3fs9uNi+8cREDWzxZS5Zq46pQd7QhYyQhCiYG7lIu/6r0k0nMDoU92AYbzE7pYepWOUuzR+u0TEodD9ASUvJX8zwrL6PPC7BBVnqBV1CBAfLNpyEon7SH4REm6B8YrhYqD5GiGoa23n2VyJqZ/KTbixiZZByUENn+ktxW09XUBDPJstGqRSnDscG9rlLMAnuOUrJZAwKSQqG6Iw+nA3z34ATUvYZ9Gl1K9I3F9cN3LbQ31SQywIgmbMKtmaRDJ4fhgI9S8psjM4wcW6cOZkgPC8sAehDuwuQrVRZNME7AoyKbB5U0q20QDmBVegZqBvyISYHK1Vh8/9lx7eW9S8h1zjXohYYU96g+ngK0kitul2yTeIemiAXtIaw0yaCHcc7cqU6SmVBcnzLJ7NIrv+W6Axrknrjduj/5B47g/07MSRZ5Z1vJcH7ol0k9jCzUayIlOZqA6Dslftqs7DRjYOlpNWI82O+1Spcaco6rB92oUpPo0GOsMjVUawV1MyNQzRvt/Nykw/8AqLQ3S4v1IQBzgtxR9kbcpL9DqSc+A9v7TtAScKZnd/1s/cpHQHQQ8yPAJ83CZJ7JAPMkaAme3AEgcAoqk28bdD4KQVWZ97pSlQXeY7IBbI2
+          NGNVGedyXoClcGdDCNjSb0qxXTKe4iz9IFi1bo1bVNrhWGNxaOYcSbejIy8th8cE9Wqcnc5UNObUSOshbDLSdG+Fgtx7w7re9kF+17iTgf6JO4xuLsqhDpvh0tzMOyOfq9YRxRg8UP8iBVjR1OF7r6QjjLomyq6wbjeJi56zTZw6d406quu3Humv0wlfTbOJ3xumKdcawGa8PsamZJ9DeKBKJBUbpGgyPksGDSWEdqfwuvtZvyIEXCWRu4xtM+EeDKC3xs3dnW74PlAvZ1ORkRcTCBal907jrBSy1UXP89so3nXI7ZprmxwlmVPCfBAPefS1hPhburSQuDzomrmLGk0R+7sT6dsCHQnvjhfRoKRmbR1CjzufAQAAzjqJkC9w5S4AAYMI8xAAAFPj9OOxxGf7AgAAAAAEWVo=
+          EOF_XZ
       - name: Patch tambahan Shadow - logo dunia tidak hitam (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
-          set -e
-          cat > icon_patch.py <<'EOF_ICON'
-          import sys, pathlib
-          h = pathlib.Path(sys.argv[1]) / "crates"
-          fails = []
-          def sub(path, old, new):
-              p = h / path
-              s = p.read_text(encoding="utf-8")
-              if new in s:
-                  print("(sudah)", path); return
-              if s.count(old) != 1:
-                  fails.append(f"{path}: pola tidak cocok ({s.count(old)}x): {old[:60]!r}"); return
-              p.write_text(s.replace(old, new), encoding="utf-8")
-              print("ok", path)
-          # ikon yang hitam polos dibuang, jadi tampil ikon bawaan dan dibuat ulang saat dunia dimainkan
-          sub("horizon-client/src/title.rs",
-              ".map(|(_, _, p)| p),\n",
-              ".map(|(_, _, p)| p)\n"
-              "                        .filter(|p| {\n"
-              "                            let ok = p.chunks_exact(4).any(|c| c[0] > 12 || c[1] > 12 || c[2] > 12);\n"
-              "                            if !ok {\n"
-              "                                let _ = std::fs::remove_file(&path);\n"
-              "                            }\n"
-              "                            ok\n"
-              "                        }),\n")
-          # gambar ikon selalu diunggah ulang ke atlas (cache lama bisa menyisakan kotak hitam)
-          sub("horizon-client/src/title.rs", "if !already_uploaded {", "if !already_uploaded || slot < usize::MAX {")
-          # jangan simpan tangkapan yang hitam polos
-          sub("horizon-client-render/src/gfx.rs",
-              "        let mut encoder = png::Encoder::new(\n            std::io::BufWriter::new(std::fs::File::create(&request.path)?),",
-              "        if request.size.is_some() && pixels.chunks_exact(4).all(|c| c[0] <= 12 && c[1] <= 12 && c[2] <= 12) {\n"
-              "            return Ok([width, height]);\n"
-              "        }\n"
-              "        let mut encoder = png::Encoder::new(\n            std::io::BufWriter::new(std::fs::File::create(&request.path)?),")
-          sub("horizon-client/src/game.rs",
-              ".is_some_and(|at| at.elapsed() < Duration::from_secs(1))\n        {\n            return;\n        }\n        if icon.path.is_file()",
-              ".is_some_and(|at| at.elapsed() < Duration::from_secs(10))\n        {\n            return;\n        }\n        if icon.path.is_file()")
-          if fails:
-              print("\n".join("::error::" + f for f in fails)); sys.exit(1)
-          EOF_ICON
-          python3 icon_patch.py h 2>&1 | tee icon-patch.log
-
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AiLA6pdADmZSuojhr8q8RskPKwt4Wjo9vBRQ7XzbyKBu7Op/aZPYpcbU6V/30dfeap0cVdYjbmPZ/sdm//LoEa2mRbCEvYrh29IMaUZ9wiOfWFsyncv2jwzwLtCTgzPYM5BlW7cRHZ4LO8gHQNF1z54ppGYjkeTDbQPIFokIMcoMF5CMXR8cJJnab/vLGo/loJUZ5Ve3rxpG72CdpsaVaoDLmsM/leSfOuq5ZuukaTAeUpJZCvNaUOT6uXDHNwTMLUVhuHFiVxStTP3wjpgPpkY3pVEyoaSjqWscjYR4nI/a28BZ6XRYkbJ1ly9JYfCyzNFMBIZpj81t3CHr3+JiueXeQzXO48v2u+goi9ae9Et7OLIh7F5JKP3NaorroZl+LQz/QHbliihHXxPS1rFC+dttwfwO5uGTrX7rAVL8PYLIomMNFiSOL5VM1ehBdN8XLrPtK+g2rzgg9YEqEYbJLnWvPXfrBHHN0DFLrxdoUVadaKkNSnwwGHidYZBnxDc8KRwabSgKT9P9zru+WSDm4YqePu6zsbIGumTfZDBCSl3/4YEyb04Uc3werQ+nUjjHmMnZuHROG5Bdd3oeX/G1t2q/VgQxFRMauURQ/cCYoPifhCD/zkY2CsQtzO2n64Lh/dSRgzOj90J06ETv16TnfS27kSKN2qfBqyuIoNCX1tOSmnZaOgzpqzRrtIIv2bX6h0gy0kH9iTjYsclhw2IvhtvxMdXNYZYOpGOFC2zJtBltJtPt6kWvc3BIFlbV3tDCTyqQ1TNs3KfPxUangB9B/wlFEoxI0PAstOHI2pPZd2kVbBXGlVjPnmA67pWItRkpvQTWFUT67oD7bfhp1uZS5eV86yS5CimhecU2sngUmb5o0VfTEkxozOi283MEssZiIqj8uhGfxojGtearXN4Q//z4hptWD+/pCa4zAAJmOnjSm8AJAgWNH0CZkZlbNfnlROju6Ub
+          eaOdS2TWFP5KaFzGDREMMh1ujOz/DdXg77tFayBSdwLWRKVYb0bEGODGkFNF8R1gCiXlFDzn4+Ig+bonkajgkL5HvTa3VlMbOwEiRiz2TGt6CPKIPjWzL87Y2gmHYBOJ5kxs8B8Ad5RXRuzz9Zf4zHvILh2g6KFm+qGw5mLiUzaMCq76mY+0YjgW0w2tksNGCK0yluaOsK81EEb5PBSIBDsQ341O2R8P6VnP2SX3CyO8n4CTCMkVadP7WZTO7JZ0z3ZUY8FkmVDRz6W2T0qkhWEVRtWD16IZYU+8AAAA4f2ylEl2VckAAcYHjBEAAKA1rwyxxGf7AgAAAAAEWVo=
+          EOF_XZ
       - name: Patch tambahan Shadow - shader pack jalan di HP (batas buffer penyimpanan tidak 0) (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
@@ -740,38 +646,10 @@ jobs:
       - name: Patch tambahan Shadow - loading cepat dan anti kejang (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
-          set -e
-          cd h
-          # chat tidak pause, unggah mesh dibatasi per frame, cache join disiapkan di latar (26.4 biasanya sudah punya)
-          for n in 0027 0028 0029; do
-            p=$(ls /tmp/payload/ports/26.4/$n-*.patch)
-            if git apply --check "$p" 2>/dev/null; then git apply "$p"; echo "OK $n"
-            elif git apply --reverse --check "$p" 2>/dev/null; then echo "(sudah) $n"
-            else echo "::warning::patch $n tidak cocok, dilewati"; fi
-          done
-          python3 - <<'EOF_FAST'
-          import pathlib
-          def sub(path, old, new, wajib=True):
-              p = pathlib.Path(path); s = p.read_text(encoding="utf-8")
-              if s.count(old) != 1:
-                  print(("::error::" if wajib else "::warning::") + path + ": pola tidak cocok: " + old)
-                  if wajib: raise SystemExit(1)
-                  return
-              p.write_text(s.replace(old, new), encoding="utf-8"); print("ok", path)
-          # Layar Mojang tidak lagi menunggu data dunia: dimuat di latar belakang seperti di PC.
-          sub("crates/horizon-client/src/game.rs",
-              'let rest_loader = if menu && !cfg!(target_os = "android") {',
-              'let rest_loader = if menu {')
-          # GLES: pipeline dunia dibuat saat loading (seperti Starling), bukan ditunda sampai masuk dunia.
-          sub("crates/horizon-client/src/game.rs",
-              'let defer_gles_world = cfg!(target_os = "android")',
-              'let defer_gles_world = false && cfg!(target_os = "android")')
-          # HP 2 GB: tanpa terrain jauh (LOD) tambahan.
-          sub("crates/horizon-client-render/src/graphics.rs",
-              'lod_distance: if cfg!(target_os = "android") { 16 } else { 0 },',
-              'lod_distance: 0,', wajib=False)
-          EOF_FAST
-
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AXgAzFdADmZSuojhr8q8R05+DoOiq9CRwNQf5BOUIac44+CGvE+NhVuJDKmcz+P9G4tverCo1r78zKBc4POtm0IR8WdW6tSREjEH9aW84+Au43KdvuxFA2jwG3ru+Vt5xutn7nOuGGMQNa+YD+YJ9oDEWu+HG5uboUvorQx0wrRzC4zyhpz+Hg7SUmJm8OZTJ+G1ngxTCIUWMiM/qabKOQ3/00VpA3t/Fl15JuPr/pFow4LCCUBW4OvirDjX0heAxt3TZTgENaclbGWTJuJYGm3ArsVfGwIiGuJs8QtZSxsAoczSZ9/oh/mKLwYzJ+muRgAMmGdu8Y84lwLh2jqlW01QStc89TM6yGCqReMb5hjdWAhcnfZvn8QVlTFWjhUmfwWQt4xDr2BhYTi9CKb+eUidaZhl8b1Gv00mWpQ3L+Sm3hysn5woT29MeYVu1FSo8GFbzHWnO5/GpBAIy0742Ohb75QBE4Ht2Yhcr2aehc0VdTVVzwxRggOGuKYRtM5ZEW48Z/A43STTeH2Jh987TZOLfFI0plQHnOYpzoRzfNa2ZfY9EG3OYp63kz01HqMhZvGErEXBsatv2LbA50mMFQp79EL5gzdAxUGvVk8Cha2+AkvnMwycnq3sVc30iKNS9ywEcetwd6jP8jxm2b7CbOA+wSIesco9OPe2WP5E0tgsdopFpaj5AcgpOegwt7kZgrRXiQb3YZcnidNT/ZXfcaSptEfjfnHNej/+V/qJ7oe8XNuxGyoMU9nnu+K4AdsQmyHQ9nUSmLzabgJOdFtBgGZ9BAisaTsjUhEDCey443C8gwIAPMXUwJ5Oct5poNdMNUAWJomdLiVJ+4KO5K1YUFLGwjut2cYUhTI+2HqcfyXXWnHU8Tfrz42AWt1BXfFY/HvaElX7PJr/Q2I2CXPIVM2jnKUEUt8ZCX41NLaSlFxCaQY7g/p8wImWreyup0/mlshi/Tg
+          NV2Pb3JG0g7JS1GSFPYMDbtS314T+hZEZbJ9LHTc2dTZz0QErwnQfXs+XgK7uyfUM+3laMIYEFPEEMfGBttaaP5z0CKB3Nm/hJa89xafdcC79n0kCZk6MsxHl4bu7ZH28gAAAAAACj8uIaVLENYAAc0G4QsAAKvl9YOxxGf7AgAAAAAEWVo=
+          EOF_XZ
       - name: Patch tambahan Shadow - maid diawasi (pesan chat bila hilang), anti-despawn, pose maid 30 Hz (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
@@ -1312,45 +1190,10 @@ jobs:
       - name: Patch tambahan Shadow - item smod gagal dimuat (overlay konten di penyimpanan privat) (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
-          python3 - <<'PY'
-          import pathlib
-          C = pathlib.Path("h/crates/horizon-client/src")
-          def edit(rel, old, new):
-              p = C / rel
-              s = p.read_text(encoding="utf-8")
-              if s.count(old) != 1:
-                  raise SystemExit(f"gagal: {rel}: pola cocok {s.count(old)}x: {old[:70]!r}")
-              p.write_text(s.replace(old, new), encoding="utf-8")
-              print("ok", rel)
-
-          # 1) Folder game di penyimpanan bersama tidak mendukung symlink: overlay konten gagal, semua item smod hilang.
-          edit("game/mods.rs", 'match mod_content::resource_root(root, &mods, &here.join(".cache")) {',
-          '''let content_cache = if cfg!(target_os = "android") {
-                  horizon_client::logging::private_home().join(".cache")
-              } else {
-                  here.join(".cache")
-              };
-              match mod_content::resource_root(root, &mods, &content_cache) {''')
-          edit("game/mods.rs", '            log::warn!("Horizon: content mods not loaded: {e}");\n            register_mob_effects(&[]);\n            register_entity_types(&[]);',
-          '            log::warn!("Horizon: content mods not loaded: {e}");\n            horizon_client::smod::note(&here, &format!("overlay konten GAGAL: {e:?}"));\n            register_mob_effects(&[]);\n            register_entity_types(&[]);')
-          # 2) Cadangan kalau symlink tetap ditolak: hard link / salin.
-          edit("mod_content.rs", "    std::os::unix::fs::symlink(target, at)\n}",
-          '''    if std::os::unix::fs::symlink(target, at).is_ok() {
-                  return Ok(());
-              }
-              if target.is_dir() {
-                  fs::create_dir_all(at)?;
-                  for entry in fs::read_dir(target)?.flatten() {
-                      link(&entry.path(), &at.join(entry.file_name()))?;
-                  }
-                  Ok(())
-              } else if fs::hard_link(target, at).is_ok() {
-                  Ok(())
-              } else {
-                  fs::copy(target, at).map(|_| ())
-              }
-          }''')
-          PY
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AbbAzxdADgeStB875BE/U7gSWw47Mjwf/iTpyKd37rXdJ7qtU9+GAAdMUWhEjNzdW3DkQlgXfuMEQa0QwkUlOJ/vtjjLPPf+TJXOMxdfv7RZMUKeonxY29QqaCd6FVuZmCTDpvxsg3z4SuPt8Y19QufNUAvh7ER7GT0kBhctoa2ofjCBfpvOC43AiCtIpkvjTvtpYj7TxUXoQyEj4DuPK4aeCmfvhYx5A6I9c5/gawOuI8ufxkc99cOUiahiRYYEu6R1JljyDHm86KeGqrrME9c6abeVNYf8638kApiFKBn0A9pVrGd6jrFZMamYAwSUV2ffnek++rKueaJXrPyMiWo7uK5pSuU0KB6ZXf9KB2nWdFR4N1PaCFlJmhEHJb12TVoXW1bq32RTOKKAjLhC7YooPgqVybzPbFI2gHndLdhWr9q6m4Z0xfHyJqSfVXUhpaFvYs+cuySgTvmo1XEnmddZKPyl1rlBY5ISgxog4VINBeR+nHKrYwnqyaqfWBVi1I8k1B05Gfb4Lb94WtyL+IyHD0u/iwTNraliskoM97QcdYCtK2Dyn1nUFXFGQfrykzl96f9FP7c7y6x1A/6kkTYsx5iY5V/AHlvxNHxx8JY+reTFDIU03n77VtnlPQ1oEDIdDLDdxQttSfl3ZpFnZFlHp+R+uaw3NiPoEDkL/9BuCDAOzYGDQQdgKUcANO5585w8Yp72XLyFrctohCBk4wbJL0ZjgK1Gbwk16IgkHafWm4jfUKYHHqardLFlLXAK3zLUeh7+vOFEpROxWmym0N3Y5Rq0HKzxREnXoqwrv2atzhX6DcCvGgnFVf6wB39BwJ1dfIm4scQ5mcS3Ge8zh0CSSCDEg/xJ0y6GQdCRfz2mMIyKiix9ed18mOWzblBykEL8btI3AxCYWVlq4huOGpccpaAnJe2m4Fm9fJ3Od9pPevFGGYc2oZz81S5RKyriWnApIOJ
+          0KauhBG4Fzwwi4BqZUY9CPms4Q9GxZgB4YSKm7xNdBsnPsy6n/6p6caYuAD0ZL6tV+ZZYWOWyvEU925Nwc2d7rcCkdbUuUxsTXfT36ZV+ADR7ybhNsp+f1X/gWB55mVmxZnLEEks/NAMSaMwAABYbMP4K5C87QAB2AbcDQAATSoi1rHEZ/sCAAAAAARZWg==
+          EOF_XZ
       - name: Patch tambahan Shadow - AI maid (damage dari senjata, busur, makan sendiri dari inventori) (${{ matrix.version }})
         if: ${{ steps.have.outputs.skip != 'true' }}
         run: |
@@ -1518,6 +1361,24 @@ jobs:
           base64 -d <<'EOF_XZ' | xz -d | bash -eo pipefail
           /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AlDA6hdADgeStB875BE/U7gYsV39yq8p4VRC9cyAe0REAH86G/4dPAHYmxrR1JU0HIllYBIwCV6DO48EbwRYWC8xelBkXUBWOr5zIAJ0tk5wttqxWOEy6glCLUuMUyeTKOuPLXL0xTtv2gaiFRH0vyD8gHsXpgyaFWU3v9jv/PMxUq4vF7SYKfxsNcfSlAHN4LwbkKwfNf87FzLeC/LcNOcXlI4jlfncolyDA4AO8E8yMF1/hdl4lo18UlbV9UWOY1JTnSRsArVtI1CmTPCt0JJyEE9SOxf0q1R3oYvfkN5HPxztO9Y8Q96gDVj3ZJhOyeDFQqEZ45Au7Y6QNRA4qUMipQUsV4hxgZjhtHcPo85KD03GJmrJeNegBsCXpDPFFO60VyvKTyxbiG27QaWeKWMHl1hQiXD1ilQjTiaRzYAvyOIsm6s2YrqPbcDp7x3HvXDKEEA/YSOFC1LtRseo3uB58wOhdp80ceKZej0rp/ta8GK7nRhOKy34FSSv3wj0BLxbPzhF9zpYMz7xdEJaWelnfvbixQtMmjgchp7asBRu2Wyu+pxD3t5hUsouggkPVXoG/mqtVD0q3TSLjPhgdLWgpGUhLgrd9Ds393kpmMRaZfFXsPNAvvOUl4teI6S0KTmbKv5qcKsCjorq5yM5dyg+y59Ars920L0wsE6w42Y60KFL4FfV9XjacVbUN/KIh1gvsF/7zHq6bq9bORzvJVGhhZ1TBBTPsgq0AlHTj4zS0McS0J4glWUStLIDjXdDYN/G4iczV90l3tx/ERsk2hSD0vLRbjo65fkJP0bAEZqUbvFgIA4/ranfLyT9iJnUZQzMkIUI90Ap3PZhEDcb4gAwaq006rXKScgoD5j0AyK9+Bgf1lUCaJ4MSRI1x8zreFT1UtkphjtcA3cIerbpKfLmiJJLoOMS/ve/ZuoAmn2FIiaVGzlLFUV5yD7jllf8xmOIDDz
           xSdEAwD5gtH/OFjp8UXAF3V/ihGdp/H6w7zO3jjG2+l/jfit/aAA4hOv9MHkMYqWNriuW4IrGRlFo82WgEAc6hfMqOJeHWNVpbyGDGLMbLUzuRKv0AH8cz921JWOqxBFfv8wEGzRnWaqI+7mSJBf5zlJtt55rlZ7MveORBTHtNbK6sn5bSktu7NfKNKg6QiTPvO3TEd0oCL/wS8avWJJ8OvHOte5OZvs/5ngKEvRFGhd4gP9D3vDWGfsQ3p2c8bAr2+3cLUxbt9WaqTkiEUR+kifQQkj6LhQAABf5hi2en3N3AABxAfEEgAAIFqBHbHEZ/sCAAAAAARZWg==
+          EOF_XZ
+      - name: Patch tambahan Shadow - hemat memori, jarak aman, tekstur sambung, dan menu performa (${{ matrix.version }})
+        if: ${{ steps.have.outputs.skip != 'true' }}
+        run: |
+          base64 -d <<'EOF_XZ' | xz -d | bash -eo pipefail
+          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
           EOF_XZ
       - name: Bangun mesin Horizon ${{ matrix.version }} (arm64, API 27) tanpa launcher
         if: ${{ steps.have.outputs.skip != 'true' }}
@@ -1689,59 +1550,10 @@ jobs:
           EOF_XZ
       - name: Patch tambahan Shadow - penutup Mojang bertahan sampai loading asli, dan kotak diagnostik atlas
         run: |
-          set -eo pipefail
-          python3 - "$PROJ" <<'EOF_HOLD'
-          import sys, pathlib
-          kt = pathlib.Path(sys.argv[1]) / "app/src/main/java/com/shadowlauncher/app/ShadowRustActivity.kt"
-          s = kt.read_text(encoding="utf-8")
-          if "litSince" in s:
-              print("(sudah) penutup bertahan"); sys.exit(0)
-          def sub(old, new):
-              global s
-              if s.count(old) != 1:
-                  print("::error::pola tidak cocok (%dx): %r" % (s.count(old), old[:70])); sys.exit(1)
-              s = s.replace(old, new)
-          sub("    private var splashT0 = 0L\n", "    private var splashT0 = 0L\n    private var litSince = 0L\n")
-          sub("        val v = MojangSplashView(this)\n        root.addView(v, ViewGroup.LayoutParams(-1, -1))",
-              "        val v = View(this)\n        v.setBackgroundColor(0xFFEF323D.toInt())\n        root.addView(v, ViewGroup.LayoutParams(-1, -1))")
-          sub("    private fun addSplash(root: FrameLayout) {\n", "    private fun addSplash(root: FrameLayout) {\n        if (true) return   // menu langsung: tanpa penutup palsu, yang tampil hanya layar asli mesin\n")
-          sub("elapsedRealtime() - splashT0 > 6000) { dropSplash(); return }", "elapsedRealtime() - splashT0 > 20000) { dropSplash(); return }")
-          sub("if ((c ushr 24) > 200 && sum > 60) dropSplash() else ui.postDelayed(this, 60)",
-              "if ((c ushr 24) > 200 && sum > 60) {\n"
-              "                                val now = SystemClock.elapsedRealtime()\n"
-              "                                if (litSince == 0L) litSince = now\n"
-              "                                if (now - litSince >= 1200) dropSplash() else ui.postDelayed(this, 60)\n"
-              "                            } else { litSince = 0L; ui.postDelayed(this, 60) }")
-          diag = (
-              "    private var diagShown = false\n"
-              "    private var diagCount = 0\n"
-              "    /** Diagnostik atlas shader: mesin menulis atlas-diag.txt di folder game; tampilkan sekali dengan tombol Salin. */\n"
-              "    private fun diagCheck() {\n"
-              "        if (true) return\n"
-              "        val f = try {\n"
-              "            java.io.File(org.json.JSONObject(java.io.File(filesDir, \"shadow-launch.json\").readText()).optString(\"game_home\", \"\"), \"atlas-diag.txt\")\n"
-              "        } catch (_: Throwable) { return }\n"
-              "        if (!f.isFile || System.currentTimeMillis() - f.lastModified() < 1500) return\n"
-              "        val text = try { f.readText() } catch (_: Throwable) { return }\n"
-              "        if (text.isBlank()) return\n"
-              "        diagShown = true\n"
-              "        diagCount++\n"
-              "        f.delete()\n"
-              "        runOnUiThread {\n"
-              "            try {\n"
-              "                android.app.AlertDialog.Builder(this).setTitle(\"Diagnostik atlas shader\").setMessage(text)\n"
-              "                    .setPositiveButton(\"Salin\") { _, _ ->\n"
-              "                        (getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)\n"
-              "                            .setPrimaryClip(android.content.ClipData.newPlainText(\"atlas\", text))\n"
-              "                    }.setNegativeButton(\"Tutup\", null).setOnDismissListener { diagShown = false }.show()\n"
-              "            } catch (_: Throwable) {}\n"
-              "        }\n"
-              "    }\n\n")
-          sub("    private val poll = object : Runnable {\n", diag + "    private val poll = object : Runnable {\n")
-          sub("            RustCrash.beat(this@ShadowRustActivity)\n", "            RustCrash.beat(this@ShadowRustActivity)\n            diagCheck()\n")
-          kt.write_text(s, encoding="utf-8")
-          print("ok penutup bertahan + diagnostik")
-          EOF_HOLD
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4A2TBWddADmZSuojhsAnvFLOeZAMUy+0X0l5QTWgomOcRUe4MC7SeglD6+mfNswBHXg2TcMEgT1Zuh0wD1iUEsruqZpw9xNFKsx6O1M1HWRcer58QyudgSj2XZ84xn8wa38WjCNbO898LNg3z2N9Sz5fS764JuLYcaERDb2IkVOfyNa5ezA5pPCnzDkR2l6P0RbcVtBpuDCQJGSN2IPVIxE76MpnNkisXSZPh6tyk0EOTVUwQg4d0fXGE2m2qegIZiggbwaz8q5wTZxde+KkRk1ukLIn2vMqV+bQH/LdkfymV3GZYBBD+mIHUf6lJltftoQet/PcDlsB4EWXO3gHkoBGrFYQizundHcCrV8XvvrVW6jeI6SHbI1DuCXe4g76oEcMrf8CEn8NLwrY60pasZDzdtApe0WTlGh33yK8vuYLvmmlBUsohgSUYj/7jIFaq2YzQXUvuHnM7CjOiUGVOxMSg1U2egzjCONUtk7UiizRvp139VY/IAocrx5CwNhkNxX/1P2rTIr6GJMmydfgnIBU3YQM0It8Heht0DfzsNUE2fU8OTUBz9DSqt6QXQT4ZIcpeStVUTtL1gIVdnZYrgtoXLcRioX1vzq7J8jRoQ1KQElf3uOhI2BaCqVq0Yh+N17frQ22EsJo9FMgusnZW+0eC8DNOJPzrrrtl5FD7EPXMvI8o3teBJoOs8BYbPoV4UxC0ok/wXBrHVx1PWPxbKtoTpWekTq/JYxXFlk2X7M3i3/U1OQoHtKmMD21rYBuXplKBjl2yFL+GGjeKjECgWslSXh+HlAllQjtDyrR6tS8U1jLPxMh1X+vi/ulkzKDoYVhyO7s/ADsNGusfn/6omepxiKt3265gFPwSA+TuKTtlPxAsiMQvy2490wKyBFoq+GGWeSf81kg4HzjYejYmnlXMsx90bwTqaDrOT9Vp9fLKgmS+8akhjdR6ZihQBqJW5yXUr8f
+          doCjm71D52DaN0BsUKZqfdgX0SokoRxdqGeswu3PbUdByNl7kd/SA2AKX95CSW4e0GTPEUlo3aqidy41qtwLi3oW7EXnYu8yocNxhPwNygfKdn+H8zvPPV/v0oOWrVInACzIDn8GTeaqfs16+jRDYwN0ElzcaquOGzlkULhvlWNL9kngbglhWVwxMG7zB2ie8Q+X3Bvv+EUNiI1HmBEGMsKJApC7OQZfkHEeKLJIi6StVVPS3vx/hpMblA2U6d3QtPRYdY/EZYU8wYMDfXMynI0MpIoDpik/b1epQTNO9F+LSS8tb17HgJuEE8by7+En6oa5A+9s7+1cgNXiLD7XieqjAfdiQdCuRanlXYj1i3DtP8qsCKBE+hyJqBRHufdG+oLJVNK07I7plNoDfdgznJpH/FOniE9UmZlO31IKjARhqPAyiymDXSzdOq2fjq39d8gIUVLGxfDVz6TXH58eAgMqTwn5OYXXUMghzKHPz/1AWl1ulAbZrdUSN6sy6t28QryH3o6p2vBsTMYRXeBAjyE6uI3JBd35Vq1T9sPO+5vx8xenI3CUL6h+Ngu8Syub4g7DDWb/DG0YBu5u+NLsUkMNjb7x22xEBcLiclXYVKt7ZRPnqWOF//qetw0y6p3GHwfRjeV+K74sKJoHlccEw1GrhgjT2o3LBylDHwTH6vMRopiR72X7fA39K1Dr4X2hXwCfBGpoePQMLyty91Yx2UhzwNiHSH2lkPAcFWmUd1BXUs2ZD5ooxhLvvwtA6XNVI6r0bjONeSJp7vb5GdVXg2G0BIw8fX0rR6gzg4pSJSpwoVrHbuoN2gp4mphCMwm58zNTylkac9N+uy6dXDPaRT9WluJcVu061spocG75KDy6ZnBTVRZYAAAACEotdfT3BvcAAYMLlBsAANi58A6xxGf7AgAAAAAEWVo=
+          EOF_XZ
       - name: Pasang LWJGL 3.4.1 (Minecraft 26.x) dari rilis resmi Zalith Launcher 2 v2.9.2
         run: |
           set -e
@@ -2087,52 +1899,10 @@ jobs:
           EOF_XZ
       - name: YSM asli di Java - MOD_ANDROID_RUNTIME dan JNA 7
         run: |
-          set -eo pipefail
-          V=5.17.0
-          U=https://repo1.maven.org/maven2/net/java/dev/jna/jna/$V/jna-$V.aar
-          curl -fsSL --retry 3 -o jna.aar "$U"
-          echo "$(curl -fsSL --retry 3 "$U.sha1")  jna.aar" | sha1sum -c -
-          D="$PROJ/app/src/main/assets/jna7"
-          mkdir -p "$D"
-          unzip -p jna.aar jni/arm64-v8a/libjnidispatch.so > "$D/libjnidispatch.so"
-          strings "$D/libjnidispatch.so" | grep -x '7\.[0-9]*\.[0-9]*' || { echo "::error::libjnidispatch bukan versi 7"; exit 1; }
-          mkdir -p X
-          cat > X/y.py <<'EOF_YSMJ'
-          import sys, pathlib
-          p = pathlib.Path(sys.argv[1]) / "app/src/main/java/com/shadowlauncher/app/ZalithEngine.kt"
-          s = p.read_text(encoding="utf-8")
-          def edit(old, new):
-              global s
-              if s.count(old) != 1:
-                  sys.exit(f"gagal: ZalithEngine.kt: pola cocok {s.count(old)}x: {old[:70]!r}")
-              s = s.replace(old, new, 1)
-
-          # YSM asli (2.5.2+) butuh MOD_ANDROID_RUNTIME: folder tempat mod menaruh library native Android.
-          edit('        env["POJAV_NATIVEDIR"] = nd\n', '''        env["POJAV_NATIVEDIR"] = nd
-                  env["MOD_ANDROID_RUNTIME"] = ctx.getDir("runtime_mod", Context.MODE_PRIVATE).path
-          ''')
-          edit('        l += nd                                  // libjnidispatch (JNA 5.12.1, build bionic)\n', '''        l += nd                                  // libjnidispatch (JNA 5.12.1, build bionic)
-                  l += ctx.getDir("runtime_mod", Context.MODE_PRIVATE).path
-          ''')
-          edit('''        l += ctx.applicationInfo.nativeLibraryDir
-                  return''', '''        l += ctx.applicationInfo.nativeLibraryDir
-                  l += ctx.getDir("runtime_mod", Context.MODE_PRIVATE).path
-                  return''')
-          # Minecraft dengan JNA 5.14 ke atas butuh libjnidispatch 7.x; bawaan APK 6.1.4.
-          edit('        props["jna.boot.library.path"] = nd\n', '''        props["jna.boot.library.path"] = nd
-                  val jna = Regex("/jna-5\\\\.(\\\\d+)\\\\.\\\\d+\\\\.jar").find(plan.getString("classpath"))
-                  if (jna != null && jna.groupValues[1].toInt() >= 14) {
-                      val jnaDir = ctx.getDir("jna7", Context.MODE_PRIVATE)
-                      val so = File(jnaDir, "libjnidispatch.so")
-                      ctx.assets.open("jna7/libjnidispatch.so").use { i -> so.outputStream().use { o -> i.copyTo(o) } }
-                      props["jna.boot.library.path"] = jnaDir.path
-                  }
-          ''')
-          p.write_text(s, encoding="utf-8")
-          print("ok: MOD_ANDROID_RUNTIME dan JNA 7 untuk mod native (YSM asli)")
-          EOF_YSMJ
-          python3 X/y.py "$PROJ"
-          rm -rf X jna.aar
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4Ak8BFVdADmZSuojhsAnvFLOeZAMUy+0X0X1fkl/fxqPimUq4XhsbdfZEOSNaDpGUMnXmaF8zAPH9NYOySTa6+Nc9KphOrGy3VMIpKt9a/zvNgTMjfNRnXuzuSuwa0ZmfW3eaeHGyxK6iAswso4JjXhqDSLwEGB1ArxFTTnc1d6q3qloh8+LCXTrRkjmP9edRqyMmP1tGDY6X1uk+tzJuwjyQ7ZlUdgRPwMD4GYPs8yNzQBSGiouXb/c7rOIG+oLh6QkEPC0DZUR5LyqnpyjblqY3AEMmYGdC6hiDv1orFP9qufyHSX/GyB/v0ooaueuo+bXZTVh9ohGrrrCd+NiRz9vKxxEsRouPq2fFBeCHGju7kAhvjldp6rCePskdaE/vwMAUii3740JUJgQh6+wUinp7M+mGpNs5eMB7d0WGW4HBDsSzebDSD772ZqEuf6nHklhmZKc/lYRkfHYMmoRGDxOVtQ9EfFDF0jd7W10XB/o3dmXWo9M7NpO+PqHIQwmxNjv31P3Y82+OE+qRi5U1ofIkz2/KQUkGf2/yUgOzFUV+M3WqUFRw91dqX3GIXDTMrq2+etULhZraO6eO6D6tIUJvYl9V6MHHLNLxGOtite25pNgX0FwKZGnyJ+49vk71zpOLdn4PchWeSfBN4OTQW5hVi4VqHTmtpkQlLEI17PqRf0Q/QZtVGowpnaVY+ojGA8PjKrd40R0uirgTK+C3ollqbuXCFY+ISpTW6Ug7KTBbkubiKC6VYhohdylxvUpKvGm4dcd/NW3Z0SRej4CtoikD543Ko3+lQ19E6QoOcTY4lfcP2QVdZYlsaJA3mH89pQZdsolJxmYBj6C+O6dFS4WRyh3Mr9xSZSqvxGyp96XuhPMC0Y6g6f+0sO9+RLr3c+ziNx/RuzdV29N+I6vDbExjvtfmggV52uAuAkt1OJ6h1n+wuWJrgXIDh/OuWfjNKdh+Tj0
+          X3GPkgGjoEjv9x4UTcukSQuTfYcjJG1Qc1RaToET6JqIw3U0xlNeAHEzYxPgeNhPO1w1GhJTVNZLZGh3oMYbHJEU9EyOloS+VYPHtOCk5+apVpilKl0whyo14DtggIlIje3MUg9+/iPd+JZQoScX+ZIti3/LZLtEX0LRPS2Y/1FDcNFxTu4dp4LotDxHoUxnNM5d71tKZIJKc0VcndrCRT/xtLUHVXMKD2/+LozlZvFDHQdc6TBNLlNqS4UIFpbKRrBP38o0foNEHbEoFJ7EK8F8MMnM4iUFXC0FZQ+nBzvYsKRyjf/To74P+B/YBw5Ef9Tn/v8ImCLsBWNJ4icMbJ8+jaUyDo1DP9tSmMI96EoqnspIp9x+L5uvX9bqDAcrmkXx8qyNqlAvJtnDnHUXbCi473TUmJLevPYwV7JdveKa7tDYIeg8908y9hSnSy+ULRSAHtIOILLwDXoKCJ1D988kh/onEoQ0ZkROEST6TCB051zs2YYQt/A1MvCXtxhnTvXdP6SwAAAAAGfu3joSoWASAAHxCL0SAAD5tFHdscRn+wIAAAAABFla
+          EOF_XZ
       - name: Patch tambahan Shadow - input stabil dan suara latar video
         run: |
           base64 -d <<'EOF_XZ' | xz -d | bash -eo pipefail
@@ -2154,56 +1924,10 @@ jobs:
           EOF_XZ
       - name: Patch tambahan Shadow - matikan rendering permukaan alternatif (SurfaceView)
         run: |
-          python3 - "$PROJ" <<'EOF_TV'
-          import sys, re, pathlib
-          p = pathlib.Path(sys.argv[1]) / "app/src/main/java/com/shadowlauncher/app/GameActivity.kt"
-          t = p.read_text(encoding="utf-8")
-          def sub(pat, rep):
-              global t
-              t, n = re.subn(pat, lambda m: rep, t, flags=re.S)
-              if n != 1:
-                  print("::error::GameActivity.kt tidak cocok: " + pat[:60]); sys.exit(1)
-
-          sub(r"class GameSurface\(ctx: Context\) : SurfaceView\(ctx\) \{", "class GameSurface(ctx: Context) : TextureView(ctx) {\n    var bufW = 0\n    var bufH = 0\n    var nativeSurface: Surface? = null")
-          sub(r"import android\.view\.SurfaceHolder\nimport android\.view\.SurfaceView\n", "import android.view.Surface\nimport android.view.TextureView\nimport android.graphics.SurfaceTexture\n")
-          sub(r"surfaceView\.holder\.setFixedSize\(w, h\)[^\n]*\n\s*surfaceView\.holder\.addCallback\(object : SurfaceHolder\.Callback \{\s*override fun surfaceCreated\(holder: SurfaceHolder\) \{",
-              """surfaceView.bufW = w
-                  surfaceView.bufH = h
-                  surfaceView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                      override fun onSurfaceTextureAvailable(st: SurfaceTexture, viewW: Int, viewH: Int) {
-                          st.setDefaultBufferSize(surfaceView.bufW, surfaceView.bufH) // resolusi render
-                          val surface = Surface(st)
-                          surfaceView.nativeSurface = surface
-                          lastSurfaceWidth = surfaceView.bufW
-                          lastSurfaceHeight = surfaceView.bufH""")
-          t = t.replace("Native.surfaceCreated(holder.surface,", "Native.surfaceCreated(surface,").replace("valid=${holder.surface.isValid} bridge", "valid=${surface.isValid} bridge")
-          sub(r"override fun surfaceChanged\(holder: SurfaceHolder, format: Int, width: Int, height: Int\) \{.*?override fun surfaceDestroyed\(holder: SurfaceHolder\) \{",
-              """override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, viewW: Int, viewH: Int) {
-                          // TextureView mengembalikan ukuran buffer ke ukuran layar; pasang lagi resolusi render.
-                          st.setDefaultBufferSize(surfaceView.bufW, surfaceView.bufH)
-                          if (jvmStarted) {
-                              try { Native.resize(surfaceView.bufW, surfaceView.bufH) } catch (e: Throwable) {
-                                  Log.e("ShadowSurface", "Gagal memperbarui ukuran window native", e)
-                              }
-                          }
-                      }
-                      override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-                      override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {""")
-          sub(r"(?<=\"Gagal melepas Surface dari native bridge\", e\)\n)\s*\}\s*\}\s*\}\)\n",
-              """                }
-                          surfaceView.nativeSurface?.release()
-                          surfaceView.nativeSurface = null
-                          return true
-                      }
-                  }
-          """)
-          sub(r"surfaceView\.holder\.setFixedSize\(nw, nh\)", "surfaceView.bufW = nw\n                surfaceView.bufH = nh\n                surfaceView.surfaceTexture?.setDefaultBufferSize(nw, nh)")
-          if re.search(r"\bholder\b", t.split("class GameActivity")[1]):
-              print("::error::masih ada pemakaian holder"); sys.exit(1)
-          p.write_text(t, encoding="utf-8")
-          print("ok: rendering permukaan alternatif (SurfaceView) dimatikan")
-          EOF_TV
-
+          base64 -d <<'EOF_XZ' | xz -d | bash -e
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AyRBKJdADgeStB875BE/U7gNXQ3XP6G8Q+YQiZBbxew4d3FJjMHXdTm2WrUWm/lWiszNnxOPj8lqsTam0vNdpN36dC4z7/Rdl24WKphgUmTMYo7vi1+LcA9UgjoyJMbqNzvq1eN/RSdbggme0RWRuRhltLshC9Jo5R7SH92ja2qE6lPeeNk62KD1ndoCPhjI7RiH8phG+rHb1NyOdt0z4WDjGdRd4CEQswnIr8LqQCa7DaUPJweqIfHjcwdlnzjXeXCwO1T5OnuHG/i5vleeIGtUCWg0cbQtj4uzKH7xakRpeZ2VSgpol1OCxxra93CUPs5Je1+wS64LmfN7Nfpg0U/c37R6atB1eCtfX5QNtOK6qhFxrs76ueDMKt3wwahQIFoAPv0daC6+zfrubuPkL4kH5+RfHXHECUkCdTiR18yjZko/E4CzsCdC+7wNLPI7a6723g2F5ZzSk34ZjsN58rrqK7BJhqmyxGGcRyq83uJRKaXlENRl1Lo45uDkDjz8t4gu+u5cd2E2F7Iwm3GKflNCMT4IQFuGi5ODGkHrUiG8aUFWn/Q++v/bJXUUibfFb8UOyaYl6ZQhD5SgZDkNbqeCvRLPoDKXGcOx7bxADKxKmQfdeJHybMMl3v3RKemjJp9oi8z5eRAcCjrv4XYmMdDuehLflugBqb75tajYQZmqAP/juawbmUV/+7ELMRJMdJuGz58qLBFvQKUlCkynGofdSZmySBpeKsQZn6h+OpmUEZRntIwnHseZlcH/59T8k85ILosUp6UZUu0dgUxygIGlJ270Kl3XnawoWe396EMKiP+mxTHJt+je7Lp8Awv/9E+ftFBehU1LHDV06klt39dSwFdykmD3nALTzpJnBx876LYRqEsBDxvznm0eGXRRg0YjuAvp7oRCBDPYq3rK5LWVzHqeRLkW6KuviKNCYeTZgHJ/JQ5lns66LEOR0WHJNIHsTyz
+          PJrIJHJIBOSRqC+w/3t8byyjQdY644ps6Jgo2/kLdU4Dk6jLb4hbuZMphxvRHDNV9TtuSqegFW8Q0/VJpFavDFNpUKqM+rsXRjoB1dHWDlTuFCUd7r+UoITRIG15b4mySFO1lr0p5LTW7BuxI8OBQYX55cu2+PrCrVVQFqUadmNYftBowl4oJkwgj2XNdZwdrOA2obL8oQwQgEorNjnubLQo6Z0yDwtIiN6z8lbJ+VREYdlk+6r8c6qdr97eYNsfGcyj6Une4n8QMT7pN1W997Fat9OOWzWEwBqksxfXW1tsQGpf1unKPtIpQTQq7O4n7ayaO7S4sdCaa/PFajOCIgru4Idp904XLoB5/Nq5sT6olAi1YEi6uiP9cVIv/oKI4vcXV2KYpeo2WRhMB45xC7y9JxSwwecjPqURh7QfWmg918b8sPxa3lcSYASwA8bOzPUFvyNgrme98hrSdk5wN64+/FAjfm4eMP8GsixJPoEurqgimxMovp1Ayp//qmXPs5lQ200FWq/ldVrJ8qm8w/VSIkCj+4YXKFnNlFYbJMXaiJxQTLCh6+b0ti6285mJ3o+KAffp0qwDG3/DEzj+Wrxm+GnQV23a/P+vhKbJO7eUcgAAAABOB5zYMnI/AgABvgmSGQAAeXU76rHEZ/sCAAAAAARZWg==
+          EOF_XZ
       - name: Patch tambahan Shadow - tombol Data Packs berfungsi dan impor data pack
         run: |
           base64 -d <<'EOF_XZ' | xz -d | bash -eo pipefail
